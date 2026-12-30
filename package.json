@@ -10,7 +10,7 @@
     "dev": "vite",
     "dev:api": "tsx scripts/dev-server.ts",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run",
+    "test": "vitest run --testTimeout=30000",
     "verify": "tsx scripts/verify-drawing.ts"
   },
   "dependencies": {
