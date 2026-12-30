@@ -1,15 +1,13 @@
 /** Decides if a community message may go on stream. It leans strict: a lost message costs little, a bad one airs live. */
-import { createRequire } from "node:module";
+/* Word lists: LDNOOBW by Shutterstock, CC BY 4.0. */
+import lists from "./blocked-words.json" with { type: "json" };
 import { RegExpMatcher, englishDataset, englishRecommendedTransformers } from "obscenity";
-const require = createRequire(import.meta.url);
-const lists = require("naughty-words") as Record<string, string[]>;
 
 export const NAME_MAX = 24, BODY_MAX = 100;
 const NO_SPACES = new Set(["ja", "zh", "th", "ko"]); // Languages where words run together, so match anywhere
 const plainText = (s: string) => s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
 const words = new Set<string>(), phrases: string[] = [], runs: string[] = [];
-for (const [lang, list] of Object.entries(lists)) {
-  if (!Array.isArray(list) || lang === "tlh" || lang === "kab" || lang === "eo") continue;
+for (const [lang, list] of Object.entries(lists as Record<string, string[]>)) {
   for (const raw of list) {
     const w = plainText(String(raw)).trim();
     if (NO_SPACES.has(lang) && !/^[a-z0-9 ]+$/.test(w)) { if (w.length > 1) runs.push(w); }
