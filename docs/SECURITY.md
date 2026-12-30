@@ -25,6 +25,7 @@ Database triggers block changes to an announced gift, a locked list, a drawn res
 
 - One person can use many wallets. Turnstile and a limit of 5 entries per connection for each gift slow this down but don't stop someone with many connections.
 - Pump.fun can redirect a coin's fees through its own takeover process. The engine checks the route before opening each gift and stops if it changed.
+- The database connection is encrypted, but the server doesn't check Supabase's certificate authority.
 - Winning wallets aren't screened against sanctions lists.
 - A delay of more than about four minutes in the scheduler at the wrong moment voids that gift, by the published rules. Its SOL stays in the fund.
 - The collection job counts a Pump.fun fee claim by the program's log names. If Pump.fun renames them, fees show as "Deposit" until updated.

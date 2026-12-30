@@ -26,7 +26,7 @@ export function getApp() {
     const signer = readKey(env.TREASURY_SECRET_KEY);
     const chain = new SolanaChain(env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com", signer);
     const engine = new Engine({
-      db: await connect(env.DATABASE_URL), chain, feeds, now: Date.now,
+      db: connect(env.DATABASE_URL), chain, feeds, now: Date.now,
       livePayouts: env.LIVE_PAYOUTS === "true", signerAddress: signer ? signer.publicKey.toBase58() : null, robotCheck: Boolean(env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY),
     });
     return createApp({
