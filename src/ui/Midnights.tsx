@@ -36,7 +36,7 @@ export function Midnights({ t, passed, selected, onChoose, onRehearse, gifts, ca
                   <span className="when"><strong>{left > 0 ? brief(left) : "In 2027"}</strong><span>{viewerTime(m.at * 1000)}</span></span>
                 </button>
                 {gift && <a className="gift" href="#enter">{sol(gift.gift)} SOL gift</a>}
-                {canRehearse && <button className="re" onClick={() => onRehearse(m.id)}>Rehearse<span className="sr"> fireworks for {m.lead}</span></button>}
+                {canRehearse && <button className="re" onClick={() => onRehearse(m.id)}>{left > 0 ? "Rehearse" : "Replay"}<span className="sr"> fireworks for {m.lead}</span></button>}
               </li>
             );
           })}

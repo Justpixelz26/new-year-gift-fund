@@ -6,7 +6,7 @@ import { MOMENTS, brief, short, viewerTime } from "../lib";
 import { listWallets, openIn, signIn, watchWallets, type Me } from "../wallet";
 
 declare global { interface Window { turnstile?: { render(el: HTMLElement, o: object): string; reset(id?: string): void } } }
-function Robot({ siteKey, onToken }: { siteKey: string; onToken(t: string): void }) {
+export function Robot({ siteKey, onToken }: { siteKey: string; onToken(t: string): void }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const go = () => ref.current && !ref.current.childElementCount && window.turnstile?.render(ref.current, { sitekey: siteKey, theme: "dark", callback: onToken, "expired-callback": () => onToken("") });

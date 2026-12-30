@@ -5,6 +5,7 @@ export type Settings = {
   mint: string | null; treasury: string | null; paused: boolean;
   sponsorName: string | null; sponsorContact: string | null; counselApproved: boolean;
   entryPolicy: EntryPolicy; tiers: Tier[]; feeReserve: bigint; collectThreshold: bigint;
+  messagesOn: boolean;
   windowMinutes: number; midnightOpenMinutes: number; midnightCloseMinutes: number; midnightLatestOpenMinutes: number; selectDelayMinutes: number;
 };
 const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -16,7 +17,7 @@ const bool = (v: unknown) => { if (typeof v !== "boolean") throw new Error("Must
 
 /** What the owner may change, and the limits on each. Changes only ever reach drawings that aren't announced yet. */
 export const FIELDS: Record<keyof Settings, (v: any) => unknown> = {
-  mint: address, treasury: address, paused: bool, sponsorName: text, sponsorContact: text, counselApproved: bool,
+  mint: address, treasury: address, paused: bool, sponsorName: text, sponsorContact: text, counselApproved: bool, messagesOn: bool,
   entryPolicy: (v) => { if (v !== "holders" && v !== "open") throw new Error("Unknown entry rule"); return v; },
   tiers: (v) => {
     if (!Array.isArray(v) || !v.length || v.length > 10) throw new Error("1 to 10 tiers");
@@ -33,7 +34,7 @@ export const FIELDS: Record<keyof Settings, (v: any) => unknown> = {
   midnightLatestOpenMinutes: minutes(8, 1440), selectDelayMinutes: minutes(3, 60),
 };
 export const DEFAULT_SETTINGS: Settings = {
-  mint: null, treasury: null, paused: false, sponsorName: null, sponsorContact: null, counselApproved: false,
+  mint: null, treasury: null, paused: false, sponsorName: null, sponsorContact: null, counselApproved: false, messagesOn: true,
   entryPolicy: DEFAULTS.entryPolicy, tiers: DEFAULT_TIERS, feeReserve: DEFAULT_FEE_RESERVE, collectThreshold: DEFAULTS.collectThreshold,
   windowMinutes: DEFAULTS.windowMinutes, midnightOpenMinutes: DEFAULTS.midnightOpenMinutes, midnightCloseMinutes: DEFAULTS.midnightCloseMinutes,
   midnightLatestOpenMinutes: DEFAULTS.midnightLatestOpenMinutes, selectDelayMinutes: DEFAULTS.selectDelayMinutes,

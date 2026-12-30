@@ -76,6 +76,7 @@ export class FakeChain implements Chain {
 export async function world(start = (midnights.moments.at(-1)!.at + 3600) * 1000) {
   const pg = new PGlite({ parsers: { 20: (x: string) => BigInt(x) } });
   await pg.exec(`begin; ${readFileSync("db/001_init.sql", "utf8")} commit;`);
+  await pg.exec("create role nygf_app; " + readFileSync("db/004_messages.sql", "utf8"));
   const db: Db = { q: async (t, p = []) => (await pg.query(t, p.map(plain))).rows as never };
   const chain = new FakeChain();
   const clock = { t: start };

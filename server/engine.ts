@@ -67,6 +67,7 @@ export class Engine {
     const min = Math.floor(this.e.now() / 60_000);
     const five = Math.floor(min / 5);
     await this.job("drawings", `drawings:${min}`, () => this.advance(s));
+    await this.job("archive", `archive:${min}`, () => this.archive());
     await this.job("price", `price:${five}`, () => this.updatePrice());
     if (s.treasury) {
       if (s.mint) await this.job("collect", `collect:${five}`, () => this.collect(s));
@@ -76,6 +77,20 @@ export class Engine {
     }
     if (s.mint) await this.job("holders", `holders:${Math.floor(min / 60)}`, () => this.updateHolders(s));
     if (min % 60 === 0) await this.job("cleanup", `cleanup:${min}`, () => this.cleanup());
+  }
+
+  /** Three minutes after each midnight, writes down which messages were sent for it. The record is never rewritten. */
+  async archive() {
+    const now = this.e.now(), due = midnights.moments.filter((m) => m.at * 1000 + 3 * 60_000 <= now && m.at * 1000 > now - 36 * 3_600_000);
+    if (!due.length) return 0;
+    const done = new Set((await this.db.q("select moment_id from nygf.celebrations")).map((r) => Number(r.moment_id)));
+    let n = 0;
+    for (const m of due.filter((x) => !done.has(x.id))) {
+      const ids = await this.db.q("select id from nygf.messages where moment_id=$1 and removed_at is null and shows_at <= $2 order by id desc limit 200", [m.id, iso(now)]);
+      await this.db.q("insert into nygf.celebrations(moment_id,at,message_ids) values ($1,$2,$3::text::bigint[]) on conflict (moment_id) do nothing", [m.id, iso(m.at * 1000), `{${ids.map((x) => x.id).join(",")}}`]);
+      n++;
+    }
+    return n;
   }
 
   // --- treasury -----------------------------------------------------------------------------------------------------

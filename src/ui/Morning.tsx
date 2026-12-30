@@ -48,7 +48,7 @@ export function Morning({ fund }: { fund: Fund | null }) {
             <p><strong>Selection.</strong> By the public formula and the drand round named when the gift opens. The result is final and can't be redrawn. Winners don't need to be present. The winning wallet is shown on this page right after the draw, and the full list of winners stays under Results.</p>
             <p><strong>If a draw can't happen.</strong> A gift is cancelled, and its SOL returns to the fund, only if nobody eligible entered or the entry list couldn't be published before the randomness. If randomness or Solana is late, the draw or payment waits and then continues.</p>
             <p><strong>Payment.</strong> Sent to the winning wallet, normally within minutes. The winner covers any tax they owe.</p>
-            <p><strong>Privacy.</strong> Wallet addresses of entrants are published so anyone can check the draw. We keep a record of your consent and country, and don't publish it.</p>
+            <p><strong>Privacy.</strong> Wallet addresses of entrants are published so anyone can check the draw. We keep a record of your consent and country, and don't publish it. Messages you send for the stream are public, with the name and city you give. We keep a scrambled record of the connection to limit spam.</p>
             <p><strong>Changes.</strong> New rules only apply to gifts opened after them. This is version {fund?.rulesVersion ?? "2026-12-30"}.</p>
           </div>
 

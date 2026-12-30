@@ -23,6 +23,7 @@ Database triggers block changes to an announced gift, a locked list, a drawn res
 
 ## Known limits
 
+- The message filter blocks links, coins, addresses and slur lists in about 25 languages. It will miss some things and block some innocent ones. Someone should watch the stream.
 - One person can use many wallets. Turnstile and a limit of 5 entries per connection for each gift slow this down but don't stop someone with many connections.
 - Pump.fun can redirect a coin's fees through its own takeover process. The engine checks the route before opening each gift and stops if it changed.
 - The database connection is encrypted, but the server doesn't check Supabase's certificate authority.
