@@ -1,0 +1,39 @@
+import { createRequire } from "node:module";
+import { Keypair } from "@solana/web3.js";
+import { SolanaChain } from "./chain.js";
+import { connect } from "./db.js";
+import { Engine } from "./engine.js";
+import { feeds } from "./feeds.js";
+import { createApp } from "./http.js";
+const require = createRequire(import.meta.url);
+
+/** Accepts the text Phantom exports (base58) or the Solana CLI's number list. The value is never logged. */
+export function readKey(text: string | undefined): Keypair | null {
+  if (!text?.trim()) return null;
+  try {
+    const bs58 = require("bs58");
+    const t = text.trim();
+    return Keypair.fromSecretKey(t.startsWith("[") ? Uint8Array.from(JSON.parse(t)) : (bs58.default ?? bs58).decode(t));
+  } catch {
+    throw new Error("TREASURY_SECRET_KEY isn't a readable Solana key");
+  }
+}
+let app: Promise<ReturnType<typeof createApp>> | undefined;
+export function getApp() {
+  app ??= (async () => {
+    const env = process.env;
+    if (!env.DATABASE_URL) throw new Error("DATABASE_URL is missing");
+    const signer = readKey(env.TREASURY_SECRET_KEY);
+    const chain = new SolanaChain(env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com", signer);
+    const engine = new Engine({
+      db: await connect(env.DATABASE_URL), chain, feeds, now: Date.now,
+      livePayouts: env.LIVE_PAYOUTS === "true", signerAddress: signer ? signer.publicKey.toBase58() : null,
+    });
+    return createApp({
+      engine, origin: env.SITE_ORIGIN || null, cronSecret: env.CRON_SECRET || null,
+      adminWallets: (env.ADMIN_WALLETS ?? "").split(",").map((x) => x.trim()).filter(Boolean),
+      turnstileSecret: env.TURNSTILE_SECRET_KEY || null, turnstileSiteKey: env.TURNSTILE_SITE_KEY || null,
+    });
+  })().catch((e) => { app = undefined; throw e; });
+  return app;
+}
