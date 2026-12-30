@@ -6,12 +6,12 @@ const C = { gold: "#ffb648", ruby: "#ff3b4e", rose: "#ff7aa8", sea: "#3fe0c0", s
 /** Each midnight gets one colour pair, so a celebration reads as one display instead of confetti. */
 const PAIRS: [string, string][] = [[C.gold, C.sky], [C.ruby, C.gold], [C.sea, C.gold], [C.violet, C.gold], [C.sky, C.gold], [C.rose, C.gold], [C.green, C.gold], [C.ember, C.violet], [C.ruby, C.sky]];
 const LOOK: Record<Shape, { spread: number; fall: number; life: number; trail: number; twinkle: number; size: number }> = {
-  peony: { spread: 0.115, fall: 0.006, life: 2.1, trail: 0.34, twinkle: 0.5, size: 0.0068 },
-  double: { spread: 0.115, fall: 0.006, life: 2.2, trail: 0.26, twinkle: 0.4, size: 0.007 },
-  willow: { spread: 0.105, fall: 0.0125, life: 3.3, trail: 0.95, twinkle: 0.8, size: 0.0055 },
-  ring: { spread: 0.09, fall: 0.005, life: 1.9, trail: 0.22, twinkle: 0.2, size: 0.008 },
-  palm: { spread: 0.105, fall: 0.012, life: 2.5, trail: 0.6, twinkle: 0.1, size: 0.0062 },
-  crown: { spread: 0.115, fall: 0.009, life: 3.1, trail: 0.85, twinkle: 1, size: 0.006 },
+  peony: { spread: 0.115, fall: 0.007, life: 2.3, trail: 0.22, twinkle: 0.5, size: 0.0042 },
+  double: { spread: 0.115, fall: 0.007, life: 2.3, trail: 0.2, twinkle: 0.4, size: 0.0042 },
+  willow: { spread: 0.115, fall: 0.012, life: 3.6, trail: 1.25, twinkle: 0.7, size: 0.0036 },
+  ring: { spread: 0.09, fall: 0.006, life: 2, trail: 0.16, twinkle: 0.2, size: 0.0046 },
+  palm: { spread: 0.115, fall: 0.012, life: 2.8, trail: 0.75, twinkle: 0.2, size: 0.0042 },
+  crown: { spread: 0.12, fall: 0.009, life: 3.6, trail: 1.1, twinkle: 1, size: 0.0038 },
 };
 const seeded = (n: number) => () => { n = (n * 1664525 + 1013904223) >>> 0; return n / 4294967296; };
 
@@ -25,10 +25,10 @@ function geometry(shape: Shape, stars: number, steps: number, rand: () => number
   for (let i = 0; i < stars; i++) {
     const z = 1 - (2 * (i + 0.5)) / stars, a = i * 2.39996 + rand() * 0.12, q = Math.sqrt(1 - z * z);
     if (shape === "ring") { const t = (i / stars) * 6.283; add(Math.cos(t), Math.sin(t) * 0.86, Math.sin(t) * 0.5, 0.97 + rand() * 0.05, i % 2); }
-    else if (shape === "palm") { const m = arms[i % 9], j = 0.2; add(Math.cos(m.a) * 0.9 + (rand() - 0.5) * j, Math.sin(m.a) * 0.9 + (rand() - 0.5) * j, m.z, 0.78 + rand() * 0.24, 0); }
+    else if (shape === "palm") { const m = arms[i % 9], j = 0.2; add(Math.cos(m.a) * 0.9 + (rand() - 0.5) * j, Math.sin(m.a) * 0.9 + (rand() - 0.5) * j, m.z, 0.66 + rand() * 0.36, 0); }
     else if (shape === "double") add(q * Math.cos(a), q * Math.sin(a), z, i % 3 ? 0.97 + rand() * 0.05 : 0.48 + rand() * 0.04, i % 3 ? 0 : 1);
     else if (shape === "willow" || shape === "crown") add(q * Math.cos(a), q * Math.sin(a), z * 0.7 + 0.28, 0.72 + rand() * 0.3, shape === "crown" && rand() > 0.6 ? 1 : 0);
-    else add(q * Math.cos(a), q * Math.sin(a), z, 0.86 + rand() * 0.16, 0);
+    else add(q * Math.cos(a), q * Math.sin(a), z, 0.8 + rand() * 0.22, 0);
   }
   for (let i = 0; i < 22; i++) { dir.push(0, 0, 0, 0); info.push(i / 22, rand(), 1, 0); }
   const g = new THREE.BufferGeometry();
@@ -48,6 +48,8 @@ export class Fireworks {
   private t = 0;
   /** 1 is full detail. The globe lowers it when a device can't keep up. */
   detail = 1;
+  /** The broadcast renderer raises this for denser trails. */
+  fine = 1;
   px = 1000;
 
   get active() { return this.shells.length > 0 || this.queue.length > 0; }
@@ -56,7 +58,7 @@ export class Fireworks {
   /** About ten seconds: a few openers, a fuller middle, one last gold crown over the lead city. */
   show(moment: number, sites: THREE.Vector3[]) {
     this.clear();
-    const rand = seeded(moment * 7919 + 17), pair = PAIRS[moment % PAIRS.length], order: Shape[] = ["peony", "ring", "willow", "double", "palm", "peony", "crown", "double"];
+    const rand = seeded(moment * 7919 + 17), pair = PAIRS[moment % PAIRS.length], order: Shape[] = ["peony", "willow", "double", "palm", "peony", "crown", "double", "willow"];
     const site = (i: number) => sites[i % sites.length];
     const fire = (delay: number, s: THREE.Vector3, shape: Shape, colors: [string, string], scale = 1) => this.queue.push({ at: this.t + delay, go: () => this.launch(s, shape, colors, scale, rand) });
     fire(0, sites[0], "peony", pair, 1.1);
@@ -73,7 +75,7 @@ export class Fireworks {
     const at = up.clone().addScaledVector(side, (rand() - 0.5) * lean * 1.8).addScaledVector(fwd, (rand() - 0.5) * lean * 1.8).normalize().multiplyScalar(1.085 + rand() * 0.075 + (scale - 1) * 0.05);
     const L = LOOK[shape], rise = 0.75 + rand() * 0.25, spin = rand() * 6.283;
     const s2 = side.clone().applyAxisAngle(up, spin), f2 = fwd.clone().applyAxisAngle(up, spin);
-    const steps = Math.max(4, Math.round((L.trail > 0.5 ? 26 : 15) * this.detail)), stars = Math.round((shape === "ring" ? 96 : shape === "palm" ? 90 : 240) * (0.45 + 0.55 * this.detail) * Math.min(1.35, scale));
+    const steps = Math.max(4, Math.round((L.trail > 0.5 ? 34 : 20) * this.detail * this.fine)), stars = Math.round((shape === "ring" ? 110 : shape === "palm" ? 96 : 260) * (0.45 + 0.55 * this.detail) * Math.min(1.35, scale));
     const a = new THREE.Color(colors[0]), b = new THREE.Color(colors[1]);
     const mat = new THREE.ShaderMaterial({
       vertexShader: shellVert, fragmentShader: shellFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,

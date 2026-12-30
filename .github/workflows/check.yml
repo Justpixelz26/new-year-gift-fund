@@ -1,5 +1,5 @@
 name: Check
-on: { push: , workflow_dispatch: { inputs: { mint: { description: "Coin address" }, treasury: { description: "Wallet that should get the fees" }, payer: { description: "Any funded wallet, for the simulation" } } } }
+on: { push: { branches: [main] }, workflow_dispatch: { inputs: { mint: { description: "Coin address" }, treasury: { description: "Wallet that should get the fees" }, payer: { description: "Any funded wallet, for the simulation" } } } }
 permissions: { contents: read }
 jobs:
   check:

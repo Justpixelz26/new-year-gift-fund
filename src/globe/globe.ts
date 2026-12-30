@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { CITIES, MOMENTS, citiesOf, now, passed, type City } from "../lib";
+import { subsolar } from "../sun";
+export { subsolar };
 import { Fireworks } from "./fireworks";
 import { FLASHES, airFrag, airVert, dotFrag, dotVert, earthFrag, earthVert } from "./shaders";
 
@@ -8,15 +10,6 @@ export const place = (lat: number, lng: number, r = 1, out = new THREE.Vector3()
   const p = (90 - lat) * RAD, t = (lng + 180) * RAD;
   return out.set(-Math.sin(p) * Math.cos(t) * r, Math.cos(p) * r, Math.sin(p) * Math.sin(t) * r);
 };
-/** Where the sun stands overhead right now. Good to about a quarter of a degree. */
-export function subsolar(ms: number) {
-  const n = ms / 86400000 - 10957.5, L = (280.46 + 0.9856474 * n) * RAD, g = (357.528 + 0.9856003 * n) * RAD;
-  const lam = L + (1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * RAD, eps = 23.439 * RAD;
-  const ra = Math.atan2(Math.cos(eps) * Math.sin(lam), Math.cos(lam)), dec = Math.asin(Math.sin(eps) * Math.sin(lam));
-  const gmst = ((18.697374558 + 24.06570982441908 * n) % 24) * 15;
-  return { lat: dec / RAD, lng: ((ra / RAD - gmst + 540) % 360 + 360) % 360 - 180 };
-}
-
 /** Compass direction from one place to another, clockwise from north. */
 export function bearing(lat1: number, lng1: number, lat2: number, lng2: number) {
   const a = lat1 * RAD, b = lat2 * RAD, d = (lng2 - lng1) * RAD;
@@ -30,7 +23,7 @@ type Cam = { lat: number; lng: number; dist: number; pitch: number; roll: number
 
 export class Globe {
   readonly fireworks = new Fireworks();
-  private renderer: THREE.WebGLRenderer; private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(34, 1, 0.01, 60);
+  readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly camera = new THREE.PerspectiveCamera(34, 1, 0.01, 60);
   private earth: THREE.ShaderMaterial; private air: THREE.ShaderMaterial; private dots: THREE.ShaderMaterial; private stars!: THREE.Points;
   private view: View = { lat: 10, lng: -157, fill: 0.86 }; private next: View = this.view; private mix = 0; private cam: Cam | null = null;
   private spin = { lng: 0, lat: 0, vLng: 0, vLat: 0, zoom: 1, idle: 99 }; private raf = 0; private last = 0; private w = 1; private h = 1;
@@ -38,15 +31,18 @@ export class Globe {
   private slow = 0; private ratio: number; private burst = { id: -9, v: 0 }; private time = 0; private hidden = false; private covered = false;
   reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   onReady?: () => void; onFrame?: () => void;
+  /** The broadcast renderer in tools/film draws through its own bloom and exposure passes. */
+  paint?: () => void;
 
-  constructor(private canvas: HTMLCanvasElement) {
+  constructor(private canvas: HTMLCanvasElement, film?: { tex: string }) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.setClearColor("#050b22");
+    this.renderer.setClearColor("#02040b");
     this.ratio = Math.min(devicePixelRatio, 2);
+    const sharpAt = film?.tex ?? `${import.meta.env.BASE_URL}tex/`;
     const loader = new THREE.TextureLoader();
-    const tex = (name: string, color = false) => {
-      const t = loader.load(`${import.meta.env.BASE_URL}tex/${name}.webp`);
+    const tex = (name: string, color = false, from = `${import.meta.env.BASE_URL}tex/`) => {
+      const t = loader.load(`${from}${name}.webp`);
       t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = THREE.SRGBColorSpace;
       return t;
     };
@@ -54,20 +50,20 @@ export class Globe {
     this.earth = new THREE.ShaderMaterial({
       vertexShader: earthVert, fragmentShader: earthFrag,
       uniforms: {
-        uDay: { value: tex("day-s", true) }, uNight: { value: tex("night-s") }, uClouds: { value: tex("clouds") }, uBump: { value: tex("bump") }, uWater: { value: tex("water") }, uZones: { value: zones },
-        uSun: { value: new THREE.Vector3(1, 0, 0) }, uTime: { value: 0 }, uPassed: { value: 0 }, uNext: { value: 0 }, uNextGlow: { value: 1 }, uBurst: { value: 0 }, uBurstId: { value: -9 }, uHover: { value: -9 },
+        uDay: { value: tex("day-s", true) }, uNight: { value: tex("night-s") }, uClouds: { value: tex("clouds", false, sharpAt) }, uBump: { value: tex("bump") }, uWater: { value: tex("water") }, uZones: { value: zones },
+        uSun: { value: new THREE.Vector3(1, 0, 0) }, uTime: { value: 0 }, uPassed: { value: 0 }, uNext: { value: 0 }, uNextGlow: { value: 1 }, uBurst: { value: 0 }, uBurstId: { value: -9 }, uHover: { value: -9 }, uGuides: { value: film ? 0 : 1 }, uFilm: { value: film ? 1 : 0 },
         uFlash: { value: this.fireworks.flashes }, uFlashCol: { value: this.fireworks.flashColors },
       },
     });
     void FLASHES;
-    this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(1, 160, 96), this.earth));
+    this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(1, film ? 720 : 192, film ? 360 : 112), this.earth));
     this.air = new THREE.ShaderMaterial({ vertexShader: airVert, fragmentShader: airFrag, side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uSun: this.earth.uniforms.uSun } });
     this.scene.add(new THREE.Mesh(new THREE.SphereGeometry(1.21, 96, 64), this.air));
     const pos: number[] = [], m: number[] = [];
     for (const c of CITIES) { const v = place(c.lat, c.lng, 1.002); pos.push(v.x, v.y, v.z); m.push(c.moment); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("aM", new THREE.Float32BufferAttribute(m, 1));
     this.dots = new THREE.ShaderMaterial({ vertexShader: dotVert, fragmentShader: dotFrag, transparent: true, depthWrite: false, uniforms: { uPx: { value: 1 }, uPassed: this.earth.uniforms.uPassed, uNext: this.earth.uniforms.uNext, uTime: this.earth.uniforms.uTime } });
-    this.scene.add(new THREE.Points(g, this.dots));
+    if (!film) this.scene.add(new THREE.Points(g, this.dots));
     this.addStars(); this.addSun();
     this.scene.add(this.fireworks.group);
     // Small maps first so the Earth appears at once, then the sharp ones.
@@ -77,7 +73,7 @@ export class Globe {
       const x = c.getContext("2d", { willReadFrequently: true })!; x.imageSmoothingEnabled = false; x.drawImage(t.image, 0, 0, 2048, 1024); this.ids = x.getImageData(0, 0, 2048, 1024).data;
       this.onReady?.();
     });
-    const sharp = (u: string, name: string, color = false) => { const t = tex(name, color); const wait = () => ((t.image as HTMLImageElement)?.width ? (this.earth.uniforms[u].value = t) : setTimeout(wait, 120)); wait(); };
+    const sharp = (u: string, name: string, color = false) => { const t = tex(name, color, sharpAt); const wait = () => ((t.image as HTMLImageElement)?.width ? (this.earth.uniforms[u].value = t) : setTimeout(wait, 120)); wait(); };
     setTimeout(() => { sharp("uDay", "day", true); sharp("uNight", "night"); }, 700);
     this.gestures();
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize();
@@ -153,7 +149,7 @@ export class Globe {
     this.burst.v = Math.max(0, this.burst.v - dt / 11); u.uBurst.value = this.burst.v; u.uBurstId.value = this.burst.id;
     this.fireworks.px = this.dots.uniforms.uPx.value = (this.h * this.ratio) / (2 * Math.tan((this.camera.fov / 2) * RAD));
     this.fireworks.update(Math.min(0.25, raw));
-    if (draw) this.renderer.render(this.scene, this.camera);
+    if (draw) this.paint ? this.paint() : this.renderer.render(this.scene, this.camera);
     this.onFrame?.();
   }
 
