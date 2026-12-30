@@ -28,7 +28,7 @@ export class Globe {
   private view: View = { lat: 10, lng: -157, fill: 0.86 }; private next: View = this.view; private mix = 0; private cam: Cam | null = null;
   private spin = { lng: 0, lat: 0, vLng: 0, vLat: 0, zoom: 1, idle: 99 }; private raf = 0; private last = 0; private w = 1; private h = 1;
   private ids: Uint8ClampedArray | null = null; private idW = 0; private idH = 0;
-  private slow = 0; private ratio: number; private burst = { id: -9, v: 0 }; private time = 0; private hidden = false; private covered = false;
+  private slow = 0; private ratio: number; private floor: number; private burst = { id: -9, v: 0 }; private time = 0; private hidden = false; private covered = false;
   reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   onReady?: () => void; onFrame?: () => void;
   /** The broadcast renderer in tools/film draws through its own bloom and exposure passes. */
@@ -38,12 +38,15 @@ export class Globe {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.setClearColor("#02040b");
-    this.ratio = Math.min(devicePixelRatio, 2);
+    const phone = innerWidth < 860;
+    // Phones draw at their full sharpness. Under strain it can drop a step, but never to where the Earth looks soft.
+    this.ratio = Math.min(devicePixelRatio, phone ? 3 : 2); this.floor = Math.min(this.ratio, phone ? 2 : 1.5);
     const sharpAt = film?.tex ?? `${import.meta.env.BASE_URL}tex/`;
     const loader = new THREE.TextureLoader();
     const tex = (name: string, color = false, from = `${import.meta.env.BASE_URL}tex/`) => {
-      const t = loader.load(`${from}${name}.webp`);
-      t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = THREE.SRGBColorSpace;
+      const t = loader.load(`${from}${name}.webp?v=3`);
+      t.wrapS = THREE.RepeatWrapping; t.anisotropy = 16; if (color) t.colorSpace = THREE.SRGBColorSpace;
+      if (/^(night|clouds)/.test(name)) t.format = THREE.RedFormat; // one channel, a quarter of the memory
       return t;
     };
     const zones = new THREE.DataTexture(new Uint8Array(4), 1, 1); zones.needsUpdate = true;
@@ -74,7 +77,8 @@ export class Globe {
       this.onReady?.();
     });
     const sharp = (u: string, name: string, color = false) => { const t = tex(name, color, sharpAt); const wait = () => ((t.image as HTMLImageElement)?.width ? (this.earth.uniforms[u].value = t) : setTimeout(wait, 120)); wait(); };
-    setTimeout(() => { sharp("uDay", "day", true); sharp("uNight", "night"); }, 700);
+    const big = !film && !phone && this.renderer.capabilities.maxTextureSize >= 8192 ? "-8k" : "";
+    setTimeout(() => { sharp("uNight", "night" + big); sharp("uDay", "day" + big, true); if (big) sharp("uClouds", "clouds-8k"); }, 700);
     this.gestures();
     new ResizeObserver(() => this.resize()).observe(canvas); this.resize();
     document.addEventListener("visibilitychange", this.wake);
@@ -140,8 +144,8 @@ export class Globe {
   private tick(raw: number, draw: boolean) {
     const dt = Math.min(0.05, raw); this.time += dt;
     // If a device really can't keep up, trade sharpness and particle count for smoothness. Every device starts at full quality.
-    this.slow = this.slow * 0.96 + (raw > 0.03 ? 0.04 : 0);
-    if (this.slow > 0.7 && this.time > 4) { this.slow = 0; this.fireworks.detail = Math.max(0.3, this.fireworks.detail - 0.25); if (this.ratio > 1) { this.ratio = Math.max(1, this.ratio - 0.35); this.resize(); } }
+    this.slow = this.slow * 0.96 + (raw > 0.048 ? 0.04 : 0);
+    if (this.slow > 0.7 && this.time > 4) { this.slow = 0; this.fireworks.detail = Math.max(0.3, this.fireworks.detail - 0.25); if (this.ratio > this.floor) { this.ratio = Math.max(this.floor, this.ratio - 0.35); this.resize(); } }
     this.move(dt);
     const u = this.earth.uniforms, ms = this.staged ?? now(), n = passed(ms), s = subsolar(ms), sun = u.uSun.value as THREE.Vector3;
     place(s.lat, s.lng, 1, this.light); if (this.time < 0.1 || this.reduced) sun.copy(this.light); else sun.lerp(this.light, 1 - Math.exp(-dt * 3.2)).normalize(); this.sun.position.copy(sun).multiplyScalar(26); u.uTime.value = this.time; u.uPassed.value = n; u.uNext.value = n;

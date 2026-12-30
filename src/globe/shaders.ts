@@ -24,10 +24,10 @@ void main(){
   vec3 n=normalize(N-(E*hx+T*hy)*.9);
   float sun=dot(n,uSun), flatSun=dot(N,uSun), facing=max(dot(N,V),0.);
   float day=smoothstep(-.10,.10,flatSun);
-  vec3 ground=texture2D(uDay,vUv).rgb;
+  vec3 ground=texture2D(uDay,vUv,-.7).rgb;
   float water=smoothstep(.35,.75,1.-texture2D(uWater,vUv).r);
   vec2 drift=vec2(uTime*.000035,0.);
-  float cloud=texture2D(uClouds,vUv+drift).r, shade=texture2D(uClouds,vUv+drift+vec2(.0011,.0006)).r;
+  float cloud=texture2D(uClouds,vUv+drift,-.7).r, shade=texture2D(uClouds,vUv+drift+vec2(.0011,.0006)).r;
   cloud=smoothstep(.10,1.,cloud);
   // Sunlight reddens as it crosses more air near the edge of night.
   vec3 light=mix(vec3(1.,.34,.10),vec3(1.,.96,.90),smoothstep(-.02,.30,flatSun));
@@ -39,7 +39,7 @@ void main(){
   lit+=vec3(.045,.12,.32)*pow(1.-facing,2.2)*smoothstep(-.05,.45,flatSun)*1.5;
   // The night half: starlight on land and cloud, almost nothing on water.
   vec3 dark=ground*vec3(.060,.080,.135)*(1.-water)+vec3(.0016,.0036,.0088)+cloud*vec3(.019,.026,.043);
-  float lamps=texture2D(uNight,vUv).r; lamps=lamps*lamps*1.15+lamps*.10;
+  float lamps=texture2D(uNight,vUv,-.7).r; lamps=lamps*lamps*1.15+lamps*.10;
   float z=zone(vUv);
   float arrived=(z>=0.&&z<uPassed)?1.:0.;
   float isNext=(z>=0.&&abs(z-uNext)<.5)?1.:0.;
