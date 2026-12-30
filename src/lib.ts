@@ -41,3 +41,4 @@ export function localClock(c: City, t: number) {
 export const viewerTime = (ms: number) => new Date(ms).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
 export const short = (a: string) => `${a.slice(0, 4)}…${a.slice(-4)}`;
 export const solscan = (kind: "account" | "tx" | "token", id: string) => `https://solscan.io/${kind}/${id}`;
+export const coinPage = (mint: string) => `https://pump.fun/coin/${mint}`;

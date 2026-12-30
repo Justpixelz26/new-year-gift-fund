@@ -143,3 +143,10 @@ it("collects fees and its books match the balance", async () => {
   const get = (k: string) => BigInt(t.find((x) => x.type === k)?.n ?? 0); const fees = t.reduce((n, x) => n + BigInt(x.f), 0n);
   expect(get("creator_fee")).toBe(SOL); expect(start + get("creator_fee") - get("gift") - fees).toBe(w.chain.bal); void TREASURY;
 });
+
+it("writes each midnight into the archive once, three minutes after it happens", async () => {
+  const w = await world(Date.UTC(2026, 11, 31, 10, 1)); // one minute after Kiritimati
+  expect(await w.engine.archive()).toBe(0);
+  w.clock.t += 2.5 * 60_000; expect(await w.engine.archive()).toBe(1); expect(await w.engine.archive()).toBe(0);
+  expect(await w.db.q("select moment_id from nygf.celebrations")).toHaveLength(1);
+});

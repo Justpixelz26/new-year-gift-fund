@@ -79,15 +79,14 @@ export class Engine {
     if (min % 60 === 0) await this.job("cleanup", `cleanup:${min}`, () => this.cleanup());
   }
 
-  /** Three minutes after each midnight, writes down which messages were sent for it. The record is never rewritten. */
+  /** Three minutes after each midnight, writes down that it happened. The record is never rewritten. */
   async archive() {
     const now = this.e.now(), due = midnights.moments.filter((m) => m.at * 1000 + 3 * 60_000 <= now && m.at * 1000 > now - 36 * 3_600_000);
     if (!due.length) return 0;
     const done = new Set((await this.db.q("select moment_id from nygf.celebrations")).map((r) => Number(r.moment_id)));
     let n = 0;
     for (const m of due.filter((x) => !done.has(x.id))) {
-      const ids = await this.db.q("select id from nygf.messages where moment_id=$1 and removed_at is null and shows_at <= $2 order by id desc limit 200", [m.id, iso(now)]);
-      await this.db.q("insert into nygf.celebrations(moment_id,at,message_ids) values ($1,$2,$3::text::bigint[]) on conflict (moment_id) do nothing", [m.id, iso(m.at * 1000), `{${ids.map((x) => x.id).join(",")}}`]);
+      await this.db.q("insert into nygf.celebrations(moment_id,at,message_ids) values ($1,$2,'{}') on conflict (moment_id) do nothing", [m.id, iso(m.at * 1000)]);
       n++;
     }
     return n;

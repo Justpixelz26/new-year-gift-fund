@@ -3,18 +3,16 @@ import { SITE, sol } from "../shared/config";
 import { useFund } from "./api";
 import { Globe, bearing, canDraw3D, subsolar, type Pick, type View } from "./globe/globe";
 import { FlatMap } from "./globe/FlatMap";
-import { MOMENTS, brief, localClock, now, passed, simulated, split, viewerTime, pad } from "./lib";
+import { MOMENTS, brief, coinPage, localClock, now, passed, simulated, split, viewerTime, pad } from "./lib";
 import { Enter } from "./ui/Enter";
 import { FundSection } from "./ui/FundSection";
 import { Midnights } from "./ui/Midnights";
 import { Morning } from "./ui/Morning";
 import { Results } from "./ui/Results";
-import { Stream } from "./ui/Stream";
-import { coinPage } from "./wall";
 import { Copy } from "./ui/bits";
 
 type Show = { moment: number; real: boolean; full: boolean };
-const SECTIONS = ["now", "midnights", "messages", "fund", "enter", "results", "morning"] as const;
+const SECTIONS = ["now", "midnights", "fund", "enter", "results", "morning"] as const;
 
 export default function App() {
   const canvas = useRef<HTMLCanvasElement>(null), globe = useRef<Globe | null>(null);
@@ -28,7 +26,7 @@ export default function App() {
 
   const celebrate = useCallback((moment: number, real: boolean) => {
     // Someone reading the fund or entering a gift gets a small note instead of losing their place.
-    const full = scrollY < document.getElementById("messages")!.offsetTop - innerHeight * 0.5;
+    const full = scrollY < document.getElementById("fund")!.offsetTop - innerHeight * 0.5;
     globe.current?.resetSpin(); setPick(null); setShow({ moment, real, full }); if (!real) globe.current?.stage(MOMENTS[moment].at * 1000 + 1000);
     const travel = real ? 0 : 1300; // Rehearsals fly there first. Real ones are already facing the place.
     setTimeout(() => globe.current?.celebrate(moment), travel);
@@ -61,8 +59,8 @@ export default function App() {
       // Low over the night side, facing the sun as it clears the edge of the Earth
       const rise = { lat: 12, lng: sun.lng - 122, roll: -bearing(12, sun.lng - 122, sun.lat, sun.lng) };
       const views: View[] = phone
-        ? [{ ...hero, fill: 0.94, y: -0.17 }, { lat: m.lat * 0.7, lng: m.lng, fill: 0.94, y: -0.2 }, { lat: 30, lng: dark - 30, low: 1.42, pitch: 58, roll: 12 }, { lat: m.lat * 0.4 - 6, lng: m.lng, low: 1.42, pitch: 57 }, { lat: 12, lng: m.lng + 38, low: 1.42, pitch: 57, roll: -14 }, { lat: 24, lng: m.lng + 80, low: 1.42, pitch: 58, roll: 10 }, { ...rise, low: 1.36, pitch: 55 }]
-        : [{ ...hero, fill: 0.9, x: 0.23, y: 0.02 }, { lat: m.lat * 0.75, lng: m.lng - 4, fill: 0.78, x: 0.265 }, { lat: 30, lng: dark - 30, low: 1.42, pitch: 55, roll: 14 }, { lat: m.lat * 0.4 - 8, lng: m.lng, low: 1.42, pitch: 50.5 }, { lat: 12, lng: m.lng + 38, low: 1.4, pitch: 52, roll: -16 }, { lat: 24, lng: m.lng + 80, low: 1.42, pitch: 56, roll: 10 }, { ...rise, low: 1.34, pitch: 54, x: 0.12 }];
+        ? [{ ...hero, fill: 0.94, y: -0.17 }, { lat: m.lat * 0.7, lng: m.lng, fill: 0.94, y: -0.2 }, { lat: m.lat * 0.4 - 6, lng: m.lng, low: 1.42, pitch: 57 }, { lat: 12, lng: m.lng + 38, low: 1.42, pitch: 57, roll: -14 }, { lat: 24, lng: m.lng + 80, low: 1.42, pitch: 58, roll: 10 }, { ...rise, low: 1.36, pitch: 55 }]
+        : [{ ...hero, fill: 0.9, x: 0.23, y: 0.02 }, { lat: m.lat * 0.75, lng: m.lng - 4, fill: 0.78, x: 0.265 }, { lat: m.lat * 0.4 - 8, lng: m.lng, low: 1.42, pitch: 57 }, { lat: 12, lng: m.lng + 38, low: 1.4, pitch: 52, roll: -16 }, { lat: 24, lng: m.lng + 80, low: 1.42, pitch: 56, roll: 10 }, { ...rise, low: 1.34, pitch: 54, x: 0.12 }];
       let i = 0; while (i < boxes.length - 1 && y > boxes[i + 1].top) i++;
       const end = boxes[i + 1]?.top ?? Infinity, span = Math.min(innerHeight * 0.7, (boxes[i]?.h ?? 1) * 0.8), f = Math.min(1, Math.max(0, (y - (end - span)) / span));
       g.setViews(views[i], views[Math.min(i + 1, views.length - 1)], f * f * (3 - 2 * f));
@@ -89,7 +87,7 @@ export default function App() {
       <header className="bar">
         <a className="name" href="#now" onClick={(e) => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); }}>{SITE.name}</a>
         <nav aria-label="Main">
-          <a href="#midnights">Midnights</a><a href="#messages">Messages</a><a href="#fund">Gift fund</a><a href="#results">Results</a><a href="#rules">Rules</a>
+          <a href="#midnights">Midnights</a><a href="#fund">Gift fund</a><a href="#results">Results</a><a href="#rules">Rules</a><a href="/archive">Archive</a>
         </nav>
       </header>
       {simulated && <p className="sim">Simulated clock, development build only</p>}
@@ -118,7 +116,6 @@ export default function App() {
         </section>
 
         <Midnights t={t} passed={n} selected={selected} onChoose={choose} onRehearse={(m) => { setSelected(m); celebrate(m, false); }} gifts={fund?.drawings ?? []} canRehearse={!flat} />
-        <Stream fund={fund} t={t} />
         <FundSection fund={fund} down={down} />
         <Enter fund={fund} down={down} t={t} />
         <Results fund={fund} />

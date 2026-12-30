@@ -5,7 +5,7 @@ import { api } from "../api";
 import { short, solscan } from "../lib";
 import { listWallets, signIn, watchWallets, type Me } from "../wallet";
 
-type Data = { wallet: string; settings: Record<string, any>; blockers: string[]; signer: string | null; livePayouts: boolean; feeRoute: { ok: boolean; reason?: string; locked: boolean } | null; jobs: any[]; log: any[]; payouts: any[]; messages: any[] };
+type Data = { wallet: string; settings: Record<string, any>; blockers: string[]; signer: string | null; livePayouts: boolean; feeRoute: { ok: boolean; reason?: string; locked: boolean } | null; jobs: any[]; log: any[]; payouts: any[] };
 const TEXT: [string, string][] = [["mint", "Coin address"], ["treasury", "Gift fund wallet"], ["sponsorName", "Sponsor name"], ["sponsorContact", "Sponsor contact"]];
 const MINUTES: [string, string][] = [["windowMinutes", "Entry window after New Year"], ["selectDelayMinutes", "Wait between closing and drawing"], ["midnightOpenMinutes", "Midnight gifts open before midnight"], ["midnightLatestOpenMinutes", "Latest a midnight gift may open"], ["midnightCloseMinutes", "Midnight gifts close before midnight"]];
 
@@ -30,8 +30,6 @@ export default function Admin() {
         <label className="agree"><input type="checkbox" checked={s.counselApproved} onChange={(e) => set("counselApproved", e.target.checked)} /><span>I've had the official rules checked and approve them</span></label></section>
       <section><h2>Timing, in minutes</h2>{MINUTES.map(([k, l]) => <Field key={k} label={l} value={String(s[k])} save={(v) => set(k, Number(v))} />)}</section>
       <section><h2>Gift sizes</h2><Field label="Kept for network costs (lamports)" value={String(s.feeReserve)} save={(v) => set("feeReserve", v)} /><Tiers value={s.tiers} save={(v) => set("tiers", v)} /></section>
-      <section><h2>Messages</h2><button className="go" onClick={() => set("messagesOn", !s.messagesOn)}>{s.messagesOn ? "Close messages and hide them all" : "Open messages"}</button>
-        <ul className="log tall">{d.messages.map((m) => <li key={m.id} className={m.removed_at ? "gone" : ""}><strong>{m.name}, {m.city}:</strong> {m.body} {m.removed_at ? "(removed)" : <button className="text" onClick={() => act(() => api("admin/remove", { id: m.id }), "Removed.")}>Remove</button>}</li>)}</ul>{!d.messages.length && <p>None yet.</p>}</section>
       <section><h2>Background jobs</h2><p>{bad.length ? `${bad.length} need attention` : "All recent jobs finished"}</p><ul className="log">{bad.slice(0, 20).map((j) => <li key={j.idempotency_key}><strong>{j.job_type}</strong> {j.status}, tried {j.retries + 1} time{j.retries ? "s" : ""}. {j.error}</li>)}</ul><button className="go" onClick={() => act(() => api("admin/run", {}), "Jobs ran.")}>Run jobs now</button></section>
       <section><h2>Payments</h2><ul className="log">{d.payouts.map((p) => <li key={p.id}><strong>Gift {p.drawing_id}</strong> {sol(p.lamports)} SOL to {short(p.recipient)}, {p.status}. <a href={solscan("tx", p.signature)} target="_blank" rel="noreferrer">Solscan</a></li>)}</ul>{!d.payouts.length && <p>None yet.</p>}</section>
       <section><h2>Change log</h2><ul className="log">{d.log.map((l) => <li key={l.id}>{new Date(l.at).toLocaleString()} {l.action} {l.detail && <code>{JSON.stringify(l.detail)}</code>}</li>)}</ul></section>

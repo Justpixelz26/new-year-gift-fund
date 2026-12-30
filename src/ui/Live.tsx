@@ -2,79 +2,105 @@
  *  so the Earth and fireworks are pre-rendered clips and everything that must be true right now is live text. */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SITE, sol, usd } from "../../shared/config";
-import { useFund } from "../api";
+import { useFund, type Drawing } from "../api";
+import { HOUR_CLIP, middleOfHour, pinAt } from "../broadcast";
 import { CITIES, MOMENTS, TOTAL_ZONES, citiesOf, localClock, now, pad, passed, split, zonesPassed } from "../lib";
-import { useWall, type Note } from "../wall";
 import "../live.css";
 
-const SCENE = 24_000, SHOW = 40_000, CHEERS = 180_000, CLOSE = 60_000;
+const SCENE = 20_000, SHOW = 50_000, WINNER = 5 * 60_000, CLOSE = 60_000;
 const A = MOMENTS[0].at, B = MOMENTS[MOMENTS.length - 1].at;
-const clip = (k: "show" | "loop", id: number) => `/clips/${k}-${id}.webm`;
-type Scene = "count" | "wall" | "ahead" | "earlier" | "gift";
+type Scene = "count" | "gift" | "winners" | "ahead" | "earlier" | "done";
+type Place = { lat: number; lng: number; name: string } | null;
 
 /** Swaps clips without a black flash: the new one fades in over the old one once it has a picture to show. */
-function Clip({ src, playing = true, loop = true, className }: { src: string; playing?: boolean; loop?: boolean; className: string }) {
-  const box = useRef<HTMLDivElement>(null), was = useRef({ src: "", playing: false });
+function Clip({ src, pin, hour }: { src: string; pin: Place; hour: number }) {
+  const box = useRef<HTMLDivElement>(null), dot = useRef<HTMLDivElement>(null), aim = useRef({ pin, hour }); aim.current = { pin, hour };
   useEffect(() => {
     const el = box.current!, old = [...el.querySelectorAll("video")];
-    let v = old.find((x) => x.dataset.src === src && x.dataset.gone === undefined);
-    if (!v) {
-      v = document.createElement("video"); v.muted = true; v.playsInline = true; v.preload = "auto"; v.dataset.src = src; v.src = src; el.append(v);
-      const me = v, retry = () => setTimeout(() => me.isConnected && me.load(), 4000); me.addEventListener("error", retry);
-      const wait = setInterval(() => { if (!me.isConnected) return clearInterval(wait); if (me.readyState < 2) return; clearInterval(wait); me.classList.add("ready"); old.forEach((x) => { x.dataset.gone = ""; setTimeout(() => x.remove(), 1400); }); }, 60);
-    }
-    v.loop = loop;
-    if (playing) { if (was.current.src === src && !was.current.playing) v.currentTime = 0; v.play().catch(() => {}); } else { v.pause(); if (was.current.src !== src || loop) v.currentTime = 0; }
-    was.current = { src, playing };
-  }, [src, playing, loop]);
-  return <div ref={box} className={className} />;
+    if (old.some((x) => x.dataset.src === src && x.dataset.gone === undefined)) return;
+    const v = document.createElement("video"); v.muted = v.loop = v.playsInline = v.autoplay = true; v.preload = "auto"; v.dataset.src = src; v.src = src; el.append(v); v.play().catch(() => {});
+    v.addEventListener("error", () => setTimeout(() => v.isConnected && v.load(), 4000));
+    const wait = setInterval(() => { if (!v.isConnected) return clearInterval(wait); if (v.readyState < 2) return; clearInterval(wait); v.classList.add("ready"); old.forEach((x) => { x.dataset.gone = ""; setTimeout(() => x.remove(), 1400); }); }, 60);
+  }, [src]);
+  // Keeps the marker on the city while the filmed Earth sways.
+  useEffect(() => {
+    let raf = 0;
+    const move = () => {
+      raf = requestAnimationFrame(move);
+      const { pin, hour } = aim.current, v = [...box.current!.querySelectorAll("video")].at(-1), d = dot.current!;
+      const at = pin && v?.classList.contains("ready") ? pinAt(hour, (v.currentTime / HOUR_CLIP.seconds) % 1, pin.lat, pin.lng) : null;
+      if (!at || !v) { d.style.opacity = "0"; return; }
+      const w = v.clientWidth, h = v.clientHeight, s = Math.max(w / HOUR_CLIP.width, h / HOUR_CLIP.height), f = parseFloat(getComputedStyle(v).objectPosition) / 100;
+      const x = (w - HOUR_CLIP.width * s) * f + at.x * HOUR_CLIP.width * s; d.style.opacity = x > 14 && x < w - 60 ? "1" : "0";
+      d.style.transform = `translate(${x}px,${(h - HOUR_CLIP.height * s) / 2 + at.y * HOUR_CLIP.height * s}px)`;
+    };
+    move(); return () => cancelAnimationFrame(raf);
+  }, []);
+  return <div ref={box} className={src.includes("/hour") ? "film planet" : "film"}><div ref={dot} className="spot"><i /><span>{pin?.name}</span></div></div>;
+}
+
+function Wallet({ of }: { of: string }) {
+  const half = Math.ceil(of.length / 2);
+  return <h1 className="wallet" aria-label={of}><span><b>{of.slice(0, 4)}</b>{of.slice(4, half)}</span><span>{of.slice(half, -4)}<b>{of.slice(-4)}</b></span></h1>;
 }
 
 export default function Live() {
-  const [t, setT] = useState(now), { fund } = useFund(), wall = useWall(12_000), born = useRef(Date.now());
+  const [t, setT] = useState(now), { fund } = useFund(), born = useRef(Date.now());
   useEffect(() => { document.body.classList.add("onair"); document.title = `${SITE.name} live`; const i = setInterval(() => setT(now()), 200); return () => { clearInterval(i); document.body.classList.remove("onair"); }; }, []);
   const n = passed(t), next = MOMENTS[n] ?? null, last = MOMENTS[n - 1] ?? null, until = next ? next.at * 1000 - t : Infinity, since = last ? t - last.at * 1000 : Infinity;
-  const phase: "show" | "cheers" | "close" | "scenes" = since < SHOW ? "show" : since < CHEERS && until > CLOSE ? "cheers" : until <= CLOSE ? "close" : "scenes";
+
+  const won = useMemo(() => [...(fund?.drawings ?? []), ...(fund?.history ?? [])].filter((d): d is Drawing & { winner: string; drawnAt: string } => Boolean(d.winner && d.drawnAt)).sort((a, b) => +new Date(b.drawnAt) - +new Date(a.drawnAt)), [fund]);
+  const fresh = won.find((d) => { const age = t - +new Date(d.drawnAt); return age >= 0 && age < WINNER; }), open = fund?.drawings.find((d) => d.status === "open" && +new Date(d.closesAt) > t);
+  const phase: "show" | "close" | "winner" | "scenes" = since < SHOW ? "show" : until <= CLOSE ? "close" : fresh ? "winner" : "scenes";
 
   // A page that films itself for 26 hours starts fresh now and then, never near a midnight.
   useEffect(() => { if (phase === "scenes" && until > 12 * 60_000 && Date.now() - born.current > 4 * 3_600_000) location.reload(); }, [phase, until]);
   // Fetch the next celebration well ahead, so it can't be late.
   const soon = next && until < 15 * 60_000 ? next.id : null;
-  useEffect(() => { if (soon !== null) fetch(clip("show", soon)).catch(() => {}); }, [soon]);
+  useEffect(() => { if (soon !== null) fetch(`/clips/show-${soon}.webm`).catch(() => {}); }, [soon]);
 
-  const notes = wall?.messages ?? [], tick = Math.floor(t / SCENE), open = fund?.drawings.find((d) => d.status === "open");
-  const order: Scene[] = useMemo(() => ["count", ...(notes.length >= 3 ? ["wall" as const] : []), "count", "ahead", ...(last ? ["earlier" as const] : []), "gift"], [notes.length >= 3, Boolean(last)]);
-  const scene: Scene = !next ? order.filter((s) => s !== "count" && s !== "ahead")[tick % Math.max(1, order.filter((s) => s !== "count" && s !== "ahead").length)] : until < 5 * 60_000 ? "count" : order[tick % order.length];
-  const here = phase === "show" || phase === "cheers" ? notes.filter((x) => x.moment === last!.id) : [];
-  const pool = here.length ? here : notes, one = pool.length ? pool[Math.floor(t / 9000) % pool.length] : null;
-  const back = last ? MOMENTS[(tick * 7) % n] : null, d = next ? split(until) : null;
-  const giftHere = last && [...(fund?.drawings ?? []), ...(fund?.history ?? [])].find((x) => x.moment === last.id && x.winner);
-  const full = phase === "show" || phase === "cheers" ? last! : phase === "close" ? next! : scene === "earlier" ? back! : null;
+  const tick = Math.floor(t / SCENE);
+  const order: Scene[] = [next ? "count" : "done", "gift", ...(next ? ["count" as const] : []), ...(won.length ? ["winners" as const] : []), ...(next ? ["ahead" as const] : []), ...(last ? ["earlier" as const] : [])];
+  const scene: Scene = next && until < 5 * 60_000 ? "count" : order[tick % order.length];
+  const back = last ? MOMENTS[(tick * 7) % n] : null, d = next ? split(until) : null, hour = middleOfHour(t);
+  const fire = phase === "show" ? last!.id : phase === "winner" ? fresh!.moment ?? last?.id ?? null : phase === "scenes" && scene === "earlier" ? back!.id : null;
+  const src = fire !== null ? `/clips/show-${fire}.webm` : `/clips/hour-${new Date(t).getUTCHours()}.webm`;
+  const pin: Place = fire === null && next && (phase === "close" || scene === "count" || scene === "ahead") ? { lat: next.lat, lng: next.lng, name: next.lead } : null;
+  const left = open ? split(+new Date(open.closesAt) - t) : null;
 
   return (
-    <div className="air" data-phase={phase} data-scene={full ? "full" : scene}>
-      {full ? <Clip className="full" src={clip("show", full.id)} playing={phase !== "close"} loop={phase !== "cheers"} /> : <Clip className={scene === "count" || scene === "ahead" ? "globe" : "globe far"} src={clip("loop", next?.id ?? MOMENTS.length - 1)} />}
+    <div className="air" data-phase={phase} data-scene={phase === "scenes" ? scene : phase}>
+      <Clip src={src} pin={pin} hour={hour} />
+      <header><b>{SITE.name}</b>{fund?.mint && <code>{fund.mint}</code>}</header>
 
-      <header><b>{SITE.name}</b><span>{location.host}</span>{fund?.mint && <code>{fund.mint}</code>}</header>
+      {phase === "close" && d && <section key="close"><p className="over">2027 reaches {next!.lead} in</p><strong className={d.total <= 10 ? "secs ten" : "secs"} key={d.total <= 10 ? d.total : "x"}>{d.total}</strong></section>}
 
-      {phase === "close" && d && <div className="mid"><p>2027 reaches {next!.lead} in</p><strong className={d.total <= 10 ? "ten" : ""} key={d.total <= 10 ? d.total : "x"}>{d.total}</strong></div>}
-      {(phase === "show" || phase === "cheers") && <div className="greeting" key={last!.id}><h1>Happy New Year, {last!.lead}</h1><p>It's now 2027 in {last!.also}.{giftHere && <> {sol(giftHere.gift)} SOL goes to {giftHere.winner!.slice(0, 4)}…{giftHere.winner!.slice(-4)}.</>}</p><p className="note">Fireworks animated by this site</p></div>}
+      {phase === "show" && <section key={`show-${last!.id}`} className="low"><h1>Happy New Year, {last!.lead}</h1><p>It's now 2027 in {last!.also}.</p></section>}
 
-      {phase === "scenes" && <section key={`${scene}-${scene === "count" ? next?.id : tick}`}>
-        {scene === "count" && d && <><h1>2027 reaches<em>{next!.lead}</em>in</h1><p className="digits">{([[d.h + d.d * 24, "h"], [d.m, "m"], [d.s, "s"]] as const).map(([v, u]) => <span key={u}>{pad(v).split("").map((c, i) => <i key={i}>{c}</i>)}<small>{u}</small></span>)}</p><p className="also">{next!.also}</p></>}
-        {scene === "ahead" && <><h2>Next to celebrate</h2><ol>{MOMENTS.slice(n, n + 5).map((m) => { const c = CITIES.find((x) => x.name === m.lead)!, s = split(m.at * 1000 - t); return <li key={m.id}><strong>{m.lead}</strong><span>{localClock(c, t).time} there now</span><b>{s.d * 24 + s.h}h {pad(s.m)}m</b></li>; })}</ol></>}
-        {scene === "wall" && <><h2>From around the world</h2><ul>{pick(notes, tick, 4).map((x) => <li key={x.id}><p>{x.body}</p><span>{x.name}, {x.city}</span></li>)}</ul></>}
-        {scene === "earlier" && back && <div className="greeting"><h1>{back.lead}</h1><p>Replay. {citiesOf(back.id).slice(0, 4).map((c) => c.name).join(", ")} entered 2027 {ago(t - back.at * 1000)} ago.</p></div>}
-        {scene === "gift" && <div className="gift">{fund?.treasuryState ? <><h2>{sol(fund.treasuryState.spendable, 3)} SOL ready to give</h2><p>{fund.treasuryState.usdMicros && <>About {usd(fund.treasuryState.spendable, fund.treasuryState.usdMicros)}. </>}Paid for by the coin's trading fees.</p></> : <><h2>Trading fees become SOL gifts</h2><p>Each gift goes to one entrant, drawn with public randomness.</p></>}
-          <p className="call">{open ? <>{sol(open.gift)} SOL is open for entry now, free for anyone at {location.host}</> : <>Entry is free for anyone 18 or older. Rules at {location.host}</>}</p></div>}
+      {phase === "winner" && <section key={`w-${fresh!.id}`} className="prize">
+        <p className="sum">{sol(fresh!.gift)} SOL</p><p className="over">goes to this wallet</p>
+        <Wallet of={fresh!.winner} />
+        <p>{fresh!.payout && fresh!.status === "paid" ? "Sent. The payment is confirmed on Solana." : "Drawn. The payment is on its way."}</p>
+        <p className="soft">{fresh!.entries ? `Picked from ${fresh!.entries.toLocaleString("en-US")} ${fresh!.entries === 1 ? "entry" : "entries"} with public randomness. ` : ""}Check the draw at {location.host}</p>
+      </section>}
+
+      {phase === "scenes" && <section key={`${scene}-${scene === "count" ? next?.id : tick}`} className={scene === "earlier" ? "low" : ""}>
+        {scene === "count" && d && <><p className="over">2027 reaches</p><h1 className="city">{next!.lead}</h1><p className="digits">{([[d.h + d.d * 24, "h"], [d.m, "m"], [d.s, "s"]] as const).map(([v, u]) => <span key={u}>{pad(v).split("").map((c, i) => <i key={i}>{c}</i>)}<small>{u}</small></span>)}</p><p>{next!.also}</p></>}
+        {scene === "done" && <><h1 className="city">2027 is everywhere</h1><p>All {TOTAL_ZONES} time zones have made it.</p></>}
+        {scene === "ahead" && <><h2>Next to celebrate</h2><ol>{MOMENTS.slice(n, n + 5).map((m) => { const c = CITIES.find((x) => x.name === m.lead)!, s = split(m.at * 1000 - t); return <li key={m.id}><strong>{m.lead}</strong><span>{localClock(c, t).time} there</span><b>{s.d * 24 + s.h}h {pad(s.m)}m</b></li>; })}</ol></>}
+        {scene === "winners" && <><h2>Winners so far</h2><ol>{won.slice(0, 5).map((w) => <li key={w.id}><strong>{w.winner.slice(0, 5)}…{w.winner.slice(-5)}</strong><span>{w.moment !== null ? MOMENTS[w.moment].lead : `Gift ${w.id}`}</span><b className="gold">{sol(w.gift)} SOL</b></li>)}</ol></>}
+        {scene === "earlier" && back && <><h1>{back.lead}</h1><p>Replay. {citiesOf(back.id).slice(0, 4).map((c) => c.name).join(", ")} entered 2027 {ago(t - back.at * 1000)} ago.</p></>}
+        {scene === "gift" && <>{open ? <><p className="sum">{sol(open.gift)} SOL</p><p className="over">Open for entry now</p><p>Free for anyone 18 or older at {location.host}</p></>
+          : fund?.treasuryState ? <><p className="sum">{sol(fund.treasuryState.spendable, 3)} SOL</p><p className="over">ready to give away</p><p>{fund.treasuryState.usdMicros && <>About {usd(fund.treasuryState.spendable, fund.treasuryState.usdMicros)}. </>}Paid for by the coin's trading fees.</p></>
+          : <><h2>Trading fees become SOL gifts</h2><p>One entry is picked for each gift, and the winning wallet is shown right here.</p></>}</>}
       </section>}
 
       <footer>
-        {one && scene !== "wall" ? <p className="one" key={one.id + "-" + Math.floor(t / 9000)}><q>{one.body}</q> <span>{one.name}, {one.city}</span></p> : <p className="one invite">Send your message at {location.host}</p>}
-        <div className="ruler"><div><i style={{ width: `${Math.min(100, Math.max(0, ((t / 1000 - A) / (B - A)) * 100))}%` }} />{MOMENTS.map((m) => <s key={m.id} className={m.id < n ? "on" : m.id === n ? "up" : ""} style={{ left: `${((m.at - A) / (B - A)) * 100}%` }} />)}</div><span>{zonesPassed(t)} of {TOTAL_ZONES} time zones in 2027</span></div>
+        <p>{open && left ? <><b>{sol(open.gift)} SOL gift.</b> Enter free at {location.host} <em>{left.h ? `${left.h}h ` : ""}{pad(left.m)}m {pad(left.s)}s left</em></> : fire !== null && phase !== "winner" ? "Fireworks animated by this site" : location.host}</p>
+        <div className="ruler"><i style={{ width: `${Math.min(100, Math.max(0, ((t / 1000 - A) / (B - A)) * 100))}%` }} />{MOMENTS.map((m) => <s key={m.id} className={m.id < n ? "on" : m.id === n ? "up" : ""} style={{ left: `${((m.at - A) / (B - A)) * 100}%` }} />)}</div>
+        <p className="tally">{zonesPassed(t)} of {TOTAL_ZONES} time zones in 2027</p>
       </footer>
     </div>
   );
 }
-const pick = (l: Note[], seed: number, k: number) => Array.from({ length: Math.min(k, l.length) }, (_, i) => l[(seed * k + i) % l.length]).filter((x, i, a) => a.indexOf(x) === i);
-const ago = (ms: number) => { const m = Math.floor(ms / 60000); return m < 60 ? `${m} minutes` : m < 2880 ? `${Math.floor(m / 60)} hour${m < 120 ? "" : "s"}` : `${Math.floor(m / 1440)} days`; };
+const ago = (ms: number) => { const m = Math.floor(ms / 60000); return m < 60 ? `${m} minute${m === 1 ? "" : "s"}` : m < 2880 ? `${Math.floor(m / 60)} hour${m < 120 ? "" : "s"}` : `${Math.floor(m / 1440)} days`; };

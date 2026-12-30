@@ -25,9 +25,7 @@ npm test
 
 ## The livestream
 
-`/live` is an automated broadcast page: countdowns, replays, messages, gift status and a celebration at each midnight. StreamLite's Live Host opens it in a browser and sends it to Pump.fun. That server has no graphics card, so the Earth and fireworks are clips made from the site's own 3D scene (`scripts/render-clips.mjs`), and every number and message on top is live. `/archive` keeps each midnight with its messages.
-
-Messages are filtered in `server/moderate.ts`, wait 45 seconds before they can air, and can be removed or switched off in `/admin`.
+`/live` is an automated broadcast page: countdowns, replays, gift status, a celebration at each midnight and each gift's winning wallet. StreamLite's Live Host opens it in a browser and sends it to Pump.fun. That server has no graphics card, so the Earth and fireworks are clips made from the site's own 3D scene (`scripts/render-clips.mjs`), and every number and wallet on top is live. `/archive` keeps each midnight with its gift.
 
 ## How a gift works
 

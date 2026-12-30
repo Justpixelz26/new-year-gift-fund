@@ -4,7 +4,6 @@ import bs58 from "bs58";
 import { BLOCKED_COUNTRIES, BLOCKED_REGIONS, DEFAULTS, RENT_MINIMUM, RULES_VERSION, giftFor } from "../shared/config.js";
 import { ALGORITHM, DRAND } from "../shared/draw.js";
 import midnights from "../src/data/midnights.json" with { type: "json" };
-import { problem, tidy } from "./moderate.js";
 import type { Engine } from "./engine.js";
 import type { Row } from "./db.js";
 import { jsonSafe, loadSettings, saveSetting } from "./settings.js";
@@ -16,8 +15,6 @@ const same = (a: string, b: string) => timingSafeEqual(Buffer.from(sha(a)), Buff
 const reply = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
   new Response(JSON.stringify(jsonSafe(body)), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 const SESSION_HOURS = 12;
-/** How long a message waits before it can appear on the stream. */
-export const HOLD_SECONDS = 45;
 const isAddress = (w: unknown): w is string => typeof w === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(w) && bs58.decode(w).length === 32;
 
 /** The first 64 bits of an IPv6 address. */
@@ -114,33 +111,8 @@ export function createApp(h: HttpEnv) {
       const before = Number(url.searchParams.get("before") ?? 2 ** 31);
       return reply((await db.q(`${LIST} where d.status in ('paid','void') and d.id < $1 order by d.id desc limit 30`, [Number.isSafeInteger(before) ? before : 2 ** 31])).map(publicDrawing));
     },
-    "GET wall": async () => {
-      const s = await loadSettings(db);
-      const rows = s.messagesOn ? await db.q("select id::int as id, name, body, city, moment_id as moment from nygf.messages where removed_at is null and shows_at <= $1 order by shows_at desc limit 80", [iso(now())]) : [];
-      const [{ n }] = await db.q("select count(*)::int as n from nygf.messages where removed_at is null");
-      return reply({ on: s.messagesOn, total: n, messages: rows }, 200, { "cache-control": "public, s-maxage=6, stale-while-revalidate=20" });
-    },
-    "POST message": async (req) => {
-      const b = await body(req);
-      const s = await loadSettings(db);
-      if (!s.messagesOn) throw new Stop(409, "Messages are closed right now.");
-      const sender = ip(req);
-      await limit(`message-try:${sender}`, 12, 300);
-      const name = tidy(b.name), text = tidy(b.body), city = midnights.cities.find((c) => c.name === b.city);
-      if (!city) throw new Stop(400, "Pick where you're celebrating.");
-      const bad = problem(name, text);
-      if (bad) throw new Stop(400, bad);
-      await robot(b.turnstile);
-      if ((await db.q("select 1 from nygf.messages where lower(body)=lower($1) and created_at > $2 and (sender=$3 or length(body) > 24) limit 1", [text, iso(now() - 3_600_000), sender])).length) throw new Stop(409, "Someone just sent that one. Try your own words.");
-      await limit(`message:${sender}`, 3, 600);
-      await limit(`message-day:${sender}`, 12, 86_400);
-      await limit("message-all", 60, 60);
-      const [r] = await db.q("insert into nygf.messages(name,body,city,moment_id,sender,created_at,shows_at) values ($1,$2,$3,$4,$5,$6,$7) returning id::int as id", [name, text, city.name, city.moment, sender, iso(now()), iso(now() + HOLD_SECONDS * 1000)]);
-      return reply({ id: r.id, name, body: text, city: city.name, moment: city.moment, holdSeconds: HOLD_SECONDS });
-    },
     "GET archive": async () => reply((await db.q(
       `select c.moment_id as moment, c.at, c.recorded_at,
-        coalesce((select json_agg(json_build_object('id', m.id, 'name', m.name, 'body', m.body, 'city', m.city) order by m.id) from nygf.messages m where m.id = any(c.message_ids) and m.removed_at is null), '[]'::json) as messages,
         (select json_build_object('id', d.id, 'gift', d.gift_lamports::text, 'winner', d.winner_wallet, 'payout', d.payout_signature) from nygf.drawings d where d.moment_id = c.moment_id and d.winner_wallet is not null) as gift
        from nygf.celebrations c order by c.at`)), 200, { "cache-control": "public, s-maxage=20, stale-while-revalidate=60" }),
     "GET drawing": async (_, url) => {
@@ -219,26 +191,17 @@ export function createApp(h: HttpEnv) {
     "GET admin": async (req) => {
       const wallet = await admin(req);
       const s = await loadSettings(db);
-      const [jobs, log, payouts, messages] = await Promise.all([
+      const [jobs, log, payouts] = await Promise.all([
         db.q("select idempotency_key,job_type,status,retries,error,started_at,finished_at from nygf.jobs where status<>'done' or started_at > now() - interval '15 minutes' order by started_at desc limit 60"),
         db.q("select * from nygf.admin_log order by id desc limit 30"),
         db.q("select id,drawing_id,recipient,lamports::text,signature,status,error,created_at from nygf.payouts order by created_at desc limit 30"),
-        db.q("select id::int as id, name, body, city, created_at, removed_at from nygf.messages order by id desc limit 120"),
       ]);
-      return reply({ wallet, settings: s, blockers: await engine.blockers(s), signer: engine.e.signerAddress, livePayouts: engine.e.livePayouts, feeRoute: await engine.get("fee_route"), jobs, log, payouts, messages });
+      return reply({ wallet, settings: s, blockers: await engine.blockers(s), signer: engine.e.signerAddress, livePayouts: engine.e.livePayouts, feeRoute: await engine.get("fee_route"), jobs, log, payouts });
     },
     "POST admin/set": async (req) => {
       const wallet = await admin(req);
       const b = await body(req);
       try { await saveSetting(db, wallet, String(b.key), b.value); } catch (e) { throw new Stop(400, (e as Error).message); }
-      return reply({ ok: true });
-    },
-    "POST admin/remove": async (req) => {
-      const wallet = await admin(req);
-      const id = Number((await body(req)).id);
-      if (!Number.isSafeInteger(id)) throw new Stop(400, "Which message?");
-      await db.q("update nygf.messages set removed_at=$2, removed_by=$3 where id=$1 and removed_at is null", [id, iso(now()), wallet]);
-      await db.q("insert into nygf.admin_log(wallet,action,detail) values ($1,'remove message',$2::text::jsonb)", [wallet, JSON.stringify({ id })]);
       return reply({ ok: true });
     },
     "POST admin/run": async (req) => {
