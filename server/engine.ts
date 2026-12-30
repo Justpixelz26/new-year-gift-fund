@@ -15,6 +15,8 @@ export type Env = {
   /** The master switch, set in the server's environment. Off means no drawing opens and no SOL moves out. */
   livePayouts: boolean;
   signerAddress: string | null;
+  /** Whether Cloudflare Turnstile is configured */
+  robotCheck: boolean;
 };
 const iso = (ms: number) => new Date(ms).toISOString();
 const big = (v: unknown) => BigInt(String(v));
@@ -35,7 +37,8 @@ export class Engine {
     if (!this.e.signerAddress) out.push("The treasury signer isn't set up");
     else if (s.treasury && this.e.signerAddress !== s.treasury) out.push("The signer doesn't match the treasury wallet");
     if (!s.sponsorName || !s.sponsorContact) out.push("The official rules need a sponsor name and contact");
-    if (!s.counselApproved) out.push("The giveaway rules haven't been approved by a lawyer yet");
+    if (!s.counselApproved) out.push(s.entryPolicy === "holders" ? "Holders-only entry needs a lawyer's approval" : "The official rules haven't been checked and approved yet");
+    if (s.entryPolicy === "open" && !this.e.robotCheck) out.push("The robot check isn't set up, so one person could enter thousands of times");
     if (!this.e.livePayouts) out.push("Live payouts are switched off");
     if (s.paused) out.push("New gifts are paused");
     return out;

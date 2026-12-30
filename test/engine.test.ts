@@ -29,7 +29,7 @@ describe("a normal gift", () => {
     expect((await w.drawings())[1].gift_lamports).toBe(2n * SOL);
   });
   it("drops wallets that sold before entry closed, and voids an empty drawing", async () => {
-    const w = await world(); await settled(w); const [keep, ...sold] = w.wallets; sold.forEach((x) => w.chain.held.set(x, 0n)); await w.run(70);
+    const w = await world(); await w.set("entryPolicy", "holders"); await settled(w); const [keep, ...sold] = w.wallets; sold.forEach((x) => w.chain.held.set(x, 0n)); await w.run(70);
     expect((await w.drawings())[0].entry_list).toEqual([keep]);
     const e = await world(); e.chain.bal = SOL; await e.run(70);
     const [d] = await e.drawings(); expect(d.status).toBe("void"); expect(d.reserved_lamports).toBe(0n);
@@ -127,6 +127,11 @@ describe("locks", () => {
     await w.run(10);
     await expect(w.db.q("update nygf.drawings set winner_wallet='me' where id=$1", [id])).rejects.toThrow(/drawn/);
     await expect(w.db.q("delete from nygf.drawings where id=$1", [id])).rejects.toThrow(/permanent/);
+  });
+  it("open entry counts people who own none of the coin, and needs the robot check", async () => {
+    const w = await world(); w.chain.bal = SOL / 5n; await w.run(1); const [d] = await w.drawings(); expect(d.entry_policy).toBe("open");
+    for (const x of w.wallets) await w.enter(Number(d.id), x, 0n); await w.run(80); expect((await w.drawings())[0].entry_count).toBe(5); expect((await w.drawings())[0].status).toBe("paid");
+    const n = await world(); n.engine.e.robotCheck = false; n.chain.bal = SOL; await n.run(3); expect(await n.drawings()).toHaveLength(0);
   });
   it("won't open when creator fees don't go to the gift fund", async () => { const w = await world(); w.chain.route = { ...w.chain.route, ok: false, reason: "elsewhere" }; w.chain.bal = SOL; await w.run(3); expect(await w.drawings()).toHaveLength(0); });
 });

@@ -25,7 +25,7 @@ const PREVIEW = import.meta.env.VITE_PREVIEW === "1";
 export function useFund() {
   const [fund, setFund] = useState<Fund | null>(null), [down, setDown] = useState(false);
   useEffect(() => {
-    if (PREVIEW) { setFund({ now: Date.now(), live: false, stage: "token", mint: null, treasury: null, policy: "holders", rulesVersion: "2026-12-30", sponsor: null, turnstileSiteKey: null, tiers: [["100000000", "100000000"], ["1000000000", "250000000"], ["3000000000", "500000000"], ["5000000000", "1000000000"], ["10000000000", "2000000000"]].map(([from, gift]) => ({ from, gift })), feeReserve: "20000000", windowMinutes: 60, midnightOpenMinutes: 58, midnightCloseMinutes: 4, selectDelayMinutes: 4, feeRoute: null, treasuryState: null, totals: { fees: "0", gifts: "0", network: "0", deposits: "0", completed: 0, distributed: "0" }, transactions: [], drawings: [], history: [] }); return; }
+    if (PREVIEW) { setFund({ now: Date.now(), live: false, stage: "token", mint: null, treasury: null, policy: "open", rulesVersion: "2026-12-30", sponsor: null, turnstileSiteKey: null, tiers: [["100000000", "100000000"], ["1000000000", "250000000"], ["3000000000", "500000000"], ["5000000000", "1000000000"], ["10000000000", "2000000000"]].map(([from, gift]) => ({ from, gift })), feeReserve: "20000000", windowMinutes: 60, midnightOpenMinutes: 58, midnightCloseMinutes: 4, selectDelayMinutes: 4, feeRoute: null, treasuryState: null, totals: { fees: "0", gifts: "0", network: "0", deposits: "0", completed: 0, distributed: "0" }, transactions: [], drawings: [], history: [] }); return; }
     let on = true, timer = 0;
     const load = async () => {
       try {

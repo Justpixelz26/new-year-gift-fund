@@ -1,7 +1,7 @@
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import { BLOCKED_COUNTRIES, BLOCKED_REGIONS, RENT_MINIMUM, RULES_VERSION, giftFor } from "../shared/config.js";
+import { BLOCKED_COUNTRIES, BLOCKED_REGIONS, DEFAULTS, RENT_MINIMUM, RULES_VERSION, giftFor } from "../shared/config.js";
 import { ALGORITHM, DRAND } from "../shared/draw.js";
 import type { Engine } from "./engine.js";
 import type { Row } from "./db.js";
@@ -15,6 +15,13 @@ const reply = (body: unknown, status = 200, headers: Record<string, string> = {}
   new Response(JSON.stringify(jsonSafe(body)), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...headers } });
 const SESSION_HOURS = 12;
 const isAddress = (w: unknown): w is string => typeof w === "string" && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(w) && bs58.decode(w).length === 32;
+
+/** The first 64 bits of an IPv6 address. */
+export function network(a: string) {
+  const [head, tail] = a.split("::"), l = head ? head.split(":") : [], r = tail ? tail.split(":") : [];
+  const full = a.includes("::") ? [...l, ...Array(Math.max(0, 8 - l.length - r.length)).fill("0"), ...r] : l;
+  return full.slice(0, 4).map((x) => parseInt(x || "0", 16).toString(16)).join(":");
+}
 
 export function createApp(h: HttpEnv) {
   const { engine } = h;
@@ -30,7 +37,11 @@ export function createApp(h: HttpEnv) {
       [bucket, iso(now() + seconds * 1000), iso(now())]);
     if (r.hits > max) throw new Stop(429, "Too many tries. Wait a minute and try again.");
   }
-  const ip = (req: Request) => sha((req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "local") + (h.cronSecret ?? "")).slice(0, 24);
+  const ip = (req: Request) => {
+    const a = (req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "local").trim();
+    // One home has billions of IPv6 addresses, so count its whole network as one connection.
+    return sha((a.includes(":") ? network(a) : a) + (h.cronSecret ?? "")).slice(0, 24);
+  };
   const session = async (req: Request) => {
     const token = /(?:^|; )nygf=([a-f0-9]{64})/.exec(req.headers.get("cookie") ?? "")?.[1];
     if (!token) return null;
@@ -157,6 +168,9 @@ export function createApp(h: HttpEnv) {
         const held = (await chain.holdings(st.mint!, [s.wallet])).get(s.wallet) ?? 0n;
         if (held <= 0n) throw new Stop(403, "This wallet doesn't hold the coin right now, so it can't enter.");
       }
+      const before = (await db.q("select public_id from nygf.entries where drawing_id=$1 and wallet=$2", [d.id, s.wallet]))[0];
+      if (before) return reply({ entry: before.public_id, already: true });
+      try { await limit(`gift:${d.id}:${ip(req)}`, DEFAULTS.entriesPerConnection, 14 * 86400); } catch { throw new Stop(429, "This connection has reached its entry limit for this gift."); }
       const publicId = sha(`${d.id}:${s.wallet}`).slice(0, 10);
       const r = await db.q("insert into nygf.entries(drawing_id,public_id,wallet,authenticated_at,registered_at,consent) values ($1,$2,$3,$4,$5,$6::text::jsonb) on conflict (drawing_id,wallet) do nothing returning registered_at",
         [d.id, publicId, s.wallet, s.authenticated_at, iso(now()), JSON.stringify({ rules: RULES_VERSION, adult: true, country: place })]);

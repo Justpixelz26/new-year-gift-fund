@@ -27,7 +27,7 @@ export function getApp() {
     const chain = new SolanaChain(env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com", signer);
     const engine = new Engine({
       db: await connect(env.DATABASE_URL), chain, feeds, now: Date.now,
-      livePayouts: env.LIVE_PAYOUTS === "true", signerAddress: signer ? signer.publicKey.toBase58() : null,
+      livePayouts: env.LIVE_PAYOUTS === "true", signerAddress: signer ? signer.publicKey.toBase58() : null, robotCheck: Boolean(env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY),
     });
     return createApp({
       engine, origin: env.SITE_ORIGIN || null, cronSecret: env.CRON_SECRET || null,

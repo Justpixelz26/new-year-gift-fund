@@ -81,7 +81,7 @@ export async function world(start = (midnights.moments.at(-1)!.at + 3600) * 1000
   const clock = { t: start };
   const feed = { down: false, forged: false };
   const engine = new Engine({
-    db, chain, now: () => clock.t, livePayouts: true, signerAddress: TREASURY,
+    db, chain, now: () => clock.t, livePayouts: true, signerAddress: TREASURY, robotCheck: true,
     feeds: { beacon: async (r) => { if (feed.down) throw new Error("drand down"); return beaconFor(feed.forged ? r + 1 : r); }, solUsdMicros: async () => 150_000_000n },
   });
   const set = (k: string, v: unknown) => db.q("insert into nygf.config values ($1,$2::text::jsonb) on conflict (key) do update set value=excluded.value", [k, JSON.stringify(v)]);

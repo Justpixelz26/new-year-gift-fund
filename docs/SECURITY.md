@@ -23,7 +23,7 @@ Database triggers block changes to an announced gift, a locked list, a drawn res
 
 ## Known limits
 
-- One person can use many wallets.
+- One person can use many wallets. Turnstile and a limit of 5 entries per connection for each gift slow this down but don't stop someone with many connections.
 - Pump.fun can redirect a coin's fees through its own takeover process. The engine checks the route before opening each gift and stops if it changed.
 - Winning wallets aren't screened against sanctions lists.
 - A delay of more than about four minutes in the scheduler at the wrong moment voids that gift, by the published rules. Its SOL stays in the fund.

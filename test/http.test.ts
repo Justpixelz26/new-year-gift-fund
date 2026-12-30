@@ -2,12 +2,12 @@ import { expect, it } from "vitest";
 import { Keypair } from "@solana/web3.js";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import { createApp } from "../server/http.js";
+import { createApp, network } from "../server/http.js";
 import { RULES_VERSION } from "../shared/config.js";
 import { SOL, world } from "./fake.js";
 
-async function site() {
-  const w = await world(); w.chain.bal = SOL; await w.run(1);
+async function site(policy = "open") {
+  const w = await world(); await w.set("entryPolicy", policy); w.chain.bal = SOL; await w.run(1);
   const boss = Keypair.generate();
   const app = createApp({ engine: w.engine, origin: "https://gift.test", cronSecret: "s3cret", adminWallets: [boss.publicKey.toBase58()], turnstileSecret: null, turnstileSiteKey: null });
   const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
@@ -24,7 +24,7 @@ async function site() {
 const accept = { adult: true, rules: RULES_VERSION };
 
 it("signs in, enters once, and refuses replays and duplicates", async () => {
-  const s = await site(); const k = Keypair.generate(); const me = await s.signIn(k); expect(me.status).toBe(200);
+  const s = await site("holders"); const k = Keypair.generate(); const me = await s.signIn(k); expect(me.status).toBe(200);
   expect((await s.call("POST", "session", me.req)).status).toBe(401);
   expect((await s.call("POST", "enter", { drawing: 1, ...accept }, { cookie: me.cookie })).status).toBe(403);
   s.chain.held.set(k.publicKey.toBase58(), 5n);
@@ -35,6 +35,12 @@ it("signs in, enters once, and refuses replays and duplicates", async () => {
   expect(await s.db.q("select * from nygf.entries")).toHaveLength(1);
   expect((await s.call("GET", "me", undefined, { cookie: me.cookie })).body.entries[0].counted).toBe(true);
   expect(JSON.stringify((await s.call("GET", "drawing?id=1")).body)).not.toMatch(/consent|country/);
+});
+it("lets anyone in free, but only a few times per connection", async () => {
+  const s = await site(); const go = async (net: string) => { const me = await s.signIn(Keypair.generate()); return (await s.call("POST", "enter", { drawing: 1, ...accept }, { cookie: me.cookie, "x-real-ip": net })).status; };
+  const got: number[] = []; for (let i = 0; i < 6; i++) got.push(await go(`2001:db8:1:2::${i + 1}`));
+  expect(got).toEqual([200, 200, 200, 200, 200, 429]); expect(await go("203.0.113.9")).toBe(200);
+  expect(network("2001:db8:1:2::9")).toBe(network("2001:0db8:0001:0002:ffff:1:2:3")); expect(network("2001:db8:1:3::9")).not.toBe(network("2001:db8:1:2::9"));
 });
 it("rejects expired requests, wrong signers and other sites", async () => {
   const s = await site(); const a = Keypair.generate(), b = Keypair.generate(); const wallet = a.publicKey.toBase58();

@@ -28,7 +28,10 @@ export const RULES_VERSION = "2026-12-30";
 export type EntryPolicy = "holders" | "open";
 
 export const DEFAULTS = {
-  entryPolicy: "holders" as EntryPolicy,
+  /** Free for everyone, same odds. Requiring the coin for a random prize risks being an illegal lottery. */
+  entryPolicy: "open" as EntryPolicy,
+  /** Most entries one internet connection can make for one gift. Households and phone networks share connections. */
+  entriesPerConnection: 5,
   /** Minutes entry stays open after New Year's */
   windowMinutes: 60,
   /** Minutes before a midnight that its drawing opens, and closes */

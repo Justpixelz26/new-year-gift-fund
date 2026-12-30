@@ -23,7 +23,7 @@ export function Enter({ fund, down, t }: { fund: Fund | null; down: boolean; t: 
   const open = (fund?.drawings ?? []).filter((d) => d.status === "open" && +new Date(d.closesAt) > t), rest = (fund?.drawings ?? []).filter((d) => !open.includes(d));
   const run = async (f: () => Promise<void>) => { setBusy(true); setError(""); try { await f(); } catch (e) { const m = (e as Error).message ?? ""; setError(/reject|cancel|denied/i.test(m) ? "The request was cancelled in your wallet." : m || "That didn't work. Try again."); } setBusy(false); };
   const enter = (d: Drawing) => run(async () => { await api("enter", { drawing: d.id, adult: true, rules: fund!.rulesVersion, turnstile: token }); setMe(await api<Me>("me")); setToken(""); });
-  const holders = fund?.policy !== "open", needRobot = Boolean(fund?.turnstileSiteKey) && !token;
+  const holders = fund?.policy === "holders", needRobot = Boolean(fund?.turnstileSiteKey) && !token;
   const waiting = down ? ["Entry isn't loading", "The server isn't answering. This page keeps trying."]
     : !fund ? ["Checking for open gifts", ""]
     : fund.stage === "token" ? ["Entry opens after the coin launches", "The first gift opens once trading fees reach 0.1 SOL."]
@@ -53,7 +53,7 @@ export function Enter({ fund, down, t }: { fund: Fund | null; down: boolean; t: 
 
         {open.length > 0 && !me?.wallet && (
           <div className="connect">
-            <p>{holders ? "Any amount of the coin gets you one entry. Holding more doesn't change your odds." : "One entry per wallet. Holding the coin doesn't change your odds."} You sign a message, never a transaction.</p>
+            <p>{holders ? "Any amount of the coin gets you one entry. Holding more doesn't change your odds." : "Entry is free and no purchase is needed. Everyone gets one entry with the same odds, whether or not they own the coin."} You sign a message, never a transaction.</p>
             {wallets.map((w) => <button key={w.name} className="go" disabled={busy} onClick={() => run(async () => setMe(await signIn(w)))}><img src={w.icon} alt="" width={22} height={22} />{busy ? "Check your wallet" : `Connect ${w.name}`}</button>)}
             {wallets.length === 0 && <><a className="go" href={openIn("phantom")}>Open in Phantom</a><a className="alt" href={openIn("solflare")}>Open in Solflare</a><p className="fine">No wallet was found in this browser. These links open this page inside your wallet app.</p></>}
           </div>
@@ -65,8 +65,8 @@ export function Enter({ fund, down, t }: { fund: Fund | null; down: boolean; t: 
 
         {open.length === 0 && (
           <ol className="how">
-            <li><strong>Hold the coin.</strong> Any amount counts as one entry.</li>
-            <li><strong>Connect and sign.</strong> It's free and can't move your funds.</li>
+            <li><strong>Connect a Solana wallet.</strong> {holders ? "It needs to hold the coin. Any amount counts as one entry." : "You don't need to own the coin."}</li>
+            <li><strong>Sign a message.</strong> Entry is free and can't move your funds.</li>
             <li><strong>Watch the draw.</strong> The winner's SOL is sent straight to their wallet.</li>
           </ol>
         )}

@@ -4,14 +4,14 @@
 
 ## 1. Before any real gift
 
-- [ ] **[VERIFY] A lawyer approves the rules.** A random prize that people must buy or hold something to win can be an illegal lottery. Washington's Gambling Commission says anyone must be able to enter a promotional drawing for free. The current setting is holders only. Changing "Who can enter" to "Anyone, free" removes that condition.
+- [ ] **[VERIFY] The official rules are checked**, ideally by a lawyer who does sweepstakes. Entry is free and open to everyone with equal odds, which is what Washington's Gambling Commission asks for. Don't switch to holders only: a random prize that people must buy into can be an illegal lottery.
 - [ ] **[VERIFY] A sponsor name and contact** that can be public. Washington also expects a name, an address and a way to ask for the winners list. Its guidance says only businesses can run these promotions, not individuals.
 - [ ] **[VERIFY] Blocked places** in `shared/config.ts`, sanctions screening of winning wallets (not built), taxes and winner reporting.
 - [ ] **[VERIFY] New York and Florida** have extra rules once total prizes pass $5,000.
 
 ## 2. Accounts (all have free plans)
 
-GitHub, Vercel, Supabase, Helius. Optional: Cloudflare Turnstile. Vercel's free plan is for non-commercial use. [VERIFY] which plan the account is on.
+GitHub, Vercel, Supabase, Helius. Cloudflare Turnstile is required, because free entry without a robot check could be scripted. Vercel's free plan is for non-commercial use. [VERIFY] which plan the account is on.
 
 ## 3. Treasury
 

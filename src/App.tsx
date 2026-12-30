@@ -103,7 +103,7 @@ export default function App() {
             ) : (
               <h1><span className="where">2027 is everywhere.</span></h1>
             )}
-            <p className="sub">{next ? "Follow midnight around the Earth, with fireworks at every stop. " : "Every place on Earth has made it. The gifts keep going. "}The coin's trading fees pay for SOL gifts to its holders.</p>
+            <p className="sub">{next ? "Follow midnight around the Earth, with fireworks at every stop. " : "Every place on Earth has made it. The gifts keep going. "}The coin's trading fees pay for SOL gifts that anyone can enter free.</p>
             <div className="acts">
               <button className="go" onClick={() => jump("enter")}>Enter the next gift</button>
               {fund?.mint && <Copy text={fund.mint} label="Contract address" />}
