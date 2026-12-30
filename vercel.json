@@ -1,6 +1,6 @@
 {
   "framework": "vite",
-  "functions": { "api/index.ts": { "maxDuration": 60 } },
+  "functions": { "api/index.ts": { "maxDuration": 60, "includeFiles": "node_modules/@pump-fun/pump-sdk/dist/{index,swap/index}.js" } },
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/index?__path=:path*" },
     { "source": "/admin", "destination": "/index.html" }
