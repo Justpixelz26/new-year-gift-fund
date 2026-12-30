@@ -16,7 +16,7 @@ const unit = (a: V): V => { const l = Math.hypot(...a); return [a[0] / l, a[1] /
 /** Where a place sits in the clip, 0..1 across and down, or null when it's round the back. */
 export function pinAt(ms: number, p: number, lat: number, lng: number) {
   const v = hourView(ms, p), dist = 1 / Math.sin(Math.atan(v.fill * TAN)), cam = at(v.lat, v.lng, dist), q = at(lat, lng, 1.002);
-  if (dot(q, cam) < 1.12) return null;
+  if (dot(q, cam) < 1.01) return null;
   const f = unit([-cam[0], -cam[1], -cam[2]]), r = unit(cross(f, [0, 1, 0])), u = cross(r, f), d: V = [q[0] - cam[0], q[1] - cam[1], q[2] - cam[2]], z = dot(d, f);
   return { x: (dot(d, r) / (z * TAN * ASPECT) + 1) / 2 + v.x, y: (1 - dot(d, u) / (z * TAN)) / 2 + v.y };
 }
