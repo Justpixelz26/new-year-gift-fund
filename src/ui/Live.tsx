@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SITE, sol, usd } from "../../shared/config";
 import { useFund, type Drawing } from "../api";
-import { HOUR_CLIP, middleOfHour, pinAt } from "../broadcast";
+import { HOUR_CLIP, middleOfHour, pinAt, showPin, steady } from "../broadcast";
 import { CITIES, MOMENTS, TOTAL_ZONES, citiesOf, localClock, now, pad, passed, split, zonesPassed } from "../lib";
 import "../live.css";
 
@@ -13,22 +13,24 @@ type Scene = "count" | "gift" | "winners" | "ahead" | "earlier" | "done";
 type Place = { lat: number; lng: number; name: string } | null;
 
 /** Swaps clips without a black flash: the new one fades in over the old one once it has a picture to show. */
-function Clip({ src, pin, hour }: { src: string; pin: Place; hour: number }) {
-  const box = useRef<HTMLDivElement>(null), dot = useRef<HTMLDivElement>(null), aim = useRef({ pin, hour }); aim.current = { pin, hour };
+function Clip({ src, pin, hour, hold }: { src: string; pin: Place; hour: number; hold: boolean }) {
+  const box = useRef<HTMLDivElement>(null), dot = useRef<HTMLDivElement>(null), aim = useRef({ pin, hour, hold }); aim.current = { pin, hour, hold };
   useEffect(() => {
     const el = box.current!, old = [...el.querySelectorAll("video")];
     if (old.some((x) => x.dataset.src === src && x.dataset.gone === undefined)) return;
-    const v = document.createElement("video"); v.muted = v.loop = v.playsInline = v.autoplay = true; v.preload = "auto"; v.dataset.src = src; v.src = src; el.append(v); v.play().catch(() => {});
+    const v = document.createElement("video"); v.muted = v.loop = v.playsInline = true; v.preload = "auto"; v.dataset.src = src; v.src = src; el.append(v);
     v.addEventListener("error", () => setTimeout(() => v.isConnected && v.load(), 4000));
     const wait = setInterval(() => { if (!v.isConnected) return clearInterval(wait); if (v.readyState < 2) return; clearInterval(wait); v.classList.add("ready"); old.forEach((x) => { x.dataset.gone = ""; setTimeout(() => x.remove(), 1400); }); }, 60);
   }, [src]);
+  // During the last minute the next celebration waits on its first frame, over the right place, and starts at zero.
+  useEffect(() => { const v = [...box.current!.querySelectorAll("video")].at(-1); if (!v) return; if (hold) { v.pause(); v.currentTime = 0; } else v.play().catch(() => {}); }, [src, hold]);
   // Keeps the marker on the city while the filmed Earth sways.
   useEffect(() => {
     let raf = 0;
     const move = () => {
       raf = requestAnimationFrame(move);
-      const { pin, hour } = aim.current, v = [...box.current!.querySelectorAll("video")].at(-1), d = dot.current!;
-      const at = pin && v?.classList.contains("ready") ? pinAt(hour, (v.currentTime / HOUR_CLIP.seconds) % 1, pin.lat, pin.lng) : null;
+      const { pin, hour, hold } = aim.current, v = [...box.current!.querySelectorAll("video")].at(-1), d = dot.current!;
+      const at = pin && v?.classList.contains("ready") ? hold ? showPin(pin.lat, pin.lng) : pinAt(hour, (v.currentTime / HOUR_CLIP.seconds) % 1, pin.lat, pin.lng) : null;
       if (!at || !v) { d.style.opacity = "0"; return; }
       const w = v.clientWidth, h = v.clientHeight, s = Math.max(w / HOUR_CLIP.width, h / HOUR_CLIP.height), f = parseFloat(getComputedStyle(v).objectPosition) / 100;
       const x = (w - HOUR_CLIP.width * s) * f + at.x * HOUR_CLIP.width * s; d.style.opacity = x > 14 && x < w - 60 ? "1" : "0";
@@ -63,14 +65,15 @@ export default function Live() {
   const order: Scene[] = [next ? "count" : "done", "gift", ...(next ? ["count" as const] : []), ...(won.length ? ["winners" as const] : []), ...(next ? ["ahead" as const] : []), ...(last ? ["earlier" as const] : [])];
   const scene: Scene = next && until < 5 * 60_000 ? "count" : order[tick % order.length];
   const back = last ? MOMENTS[(tick * 7) % n] : null, d = next ? split(until) : null, hour = middleOfHour(t);
-  const fire = phase === "show" ? last!.id : phase === "winner" ? fresh!.moment ?? last?.id ?? null : phase === "scenes" && scene === "earlier" ? back!.id : null;
+  const fire = phase === "show" ? last!.id : phase === "close" ? next!.id : phase === "winner" ? fresh!.moment ?? last?.id ?? null : phase === "scenes" && scene === "earlier" ? back!.id : null;
   const src = fire !== null ? `/clips/show-${fire}.webm` : `/clips/hour-${new Date(t).getUTCHours()}.webm`;
-  const pin: Place = fire === null && next && (phase === "close" || scene === "count" || scene === "ahead") ? { lat: next.lat, lng: next.lng, name: next.lead } : null;
+  const sees = useMemo(() => Boolean(next && steady(hour, next.lat, next.lng)), [next, hour]);
+  const pin: Place = next && (phase === "close" || (fire === null && sees && (scene === "count" || scene === "ahead"))) ? { lat: next.lat, lng: next.lng, name: next.lead } : null;
   const left = open ? split(+new Date(open.closesAt) - t) : null;
 
   return (
     <div className="air" data-phase={phase} data-scene={phase === "scenes" ? scene : phase}>
-      <Clip src={src} pin={pin} hour={hour} />
+      <Clip src={src} pin={pin} hour={hour} hold={phase === "close"} />
       <header><b>{SITE.name}</b>{fund?.mint && <code>{fund.mint}</code>}</header>
 
       {phase === "close" && d && <section key="close"><p className="over">2027 reaches {next!.lead} in</p><strong className={d.total <= 10 ? "secs ten" : "secs"} key={d.total <= 10 ? d.total : "x"}>{d.total}</strong></section>}
@@ -96,7 +99,7 @@ export default function Live() {
       </section>}
 
       <footer>
-        <p>{open && left ? <><b>{sol(open.gift)} SOL gift.</b> Enter free at {location.host} <em>{left.h ? `${left.h}h ` : ""}{pad(left.m)}m {pad(left.s)}s left</em></> : fire !== null && phase !== "winner" ? "Fireworks animated by this site" : location.host}</p>
+        <p>{open && left ? <><b>{sol(open.gift)} SOL gift.</b> Enter free at {location.host} <em>{left.h ? `${left.h}h ` : ""}{pad(left.m)}m {pad(left.s)}s left</em></> : fire !== null && phase !== "winner" && phase !== "close" ? "Fireworks animated by this site" : location.host}</p>
         <div className="ruler"><i style={{ width: `${Math.min(100, Math.max(0, ((t / 1000 - A) / (B - A)) * 100))}%` }} />{MOMENTS.map((m) => <s key={m.id} className={m.id < n ? "on" : m.id === n ? "up" : ""} style={{ left: `${((m.at - A) / (B - A)) * 100}%` }} />)}</div>
         <p className="tally">{zonesPassed(t)} of {TOTAL_ZONES} time zones in 2027</p>
       </footer>

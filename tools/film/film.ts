@@ -7,7 +7,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { Globe } from "../../src/globe/globe";
 import { FILMIC } from "../../src/globe/shaders";
 import { MOMENTS } from "../../src/lib";
-import { hourView } from "../../src/broadcast";
+import { hourView, showView } from "../../src/broadcast";
 
 const canvas = document.getElementById("sky") as HTMLCanvasElement, g = new Globe(canvas, { tex: "/tools/film/tex/" }) as any;
 const size = new THREE.Vector2(innerWidth, innerHeight), target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
@@ -31,7 +31,7 @@ let total = 1;
     total = frames; cancelAnimationFrame(g.raf); g.fireworks.clear(); g.burst = { id: -9, v: 0 }; g.resetSpin(); g.reduced = true; g.time = 0; g.slow = 0; g.fireworks.detail = 1;
     if (kind === "hour") { const at = Date.UTC(2026, 11, 31, id, 30); g.stage(at); this.view = (p) => hourView(at, p); }
     else {
-      const m = MOMENTS[id], south = m.lat < 12, k = south ? 1 : -1, to = (p: number) => ({ lat: m.lat + k * (24.5 - 1.2 * p), lng: m.lng - 2.6 + 5.2 * p, low: 1.60 - 0.035 * p, pitch: 33, roll: south ? 180 : 0, y: 0 });
+      const m = MOMENTS[id], to = (p: number) => showView(m.lat, m.lng, p);
       g.stage(m.at * 1000 + 1500); this.view = to;
     }
     const a = this.view(0); g.setViews(a, a, 0); settle();
