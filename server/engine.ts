@@ -1,10 +1,11 @@
 /** The background worker. Every step can run twice, stop halfway or start late without paying or drawing anything twice. */
 import midnights from "../src/data/midnights.json" with { type: "json" };
-import { MAX_PAYOUT, RENT_MINIMUM, RULES_VERSION } from "../shared/config.js";
+import { MAX_PAYOUT, RENT_MINIMUM, RULES_VERSION, sol } from "../shared/config.js";
 import { DRAND, canonicalList, commitmentOf, roundAt, selectIndex, timeOfRound, verifyBeacon, verifyDrawing } from "../shared/draw.js";
 import type { Chain, LedgerTx } from "./chain.js";
 import type { Db, Row } from "./db.js";
 import { jsonSafe, loadSettings, type Settings } from "./settings.js";
+import { winnerPost, type PostToX } from "./x.js";
 
 export type Feeds = {
   beacon(round: number): Promise<string>;
@@ -17,6 +18,8 @@ export type Env = {
   signerAddress: string | null;
   /** True when Solana is reached through the owner's Helius mainnet connection. */
   helius?: boolean;
+  /** Posts to the project's X account. Missing until its keys are set. */
+  postToX?: PostToX | null;
   /** Whether Cloudflare Turnstile is configured */
   robotCheck: boolean;
 };
@@ -78,6 +81,7 @@ export class Engine {
     const s = await this.current();
     const five = Math.floor(min / 5);
     await this.job("drawings", `drawings:${min}`, () => this.advance(s));
+    await this.announce().catch((e) => console.warn("announce", (e as Error).message));
     await this.job("archive", `archive:${min}`, () => this.archive());
     await this.job("price", `price:${five}`, () => this.updatePrice());
     if (s.treasury) {
@@ -227,6 +231,17 @@ export class Engine {
     }
     if (errors.length) throw new Error(errors.join(" | "));
     return { checked: rows.length };
+  }
+  /** One post per paid gift, only once Solana has confirmed the payment, and only while it's still news. */
+  async announce() {
+    if (!this.e.postToX) return;
+    for (const d of await this.db.q("select * from nygf.drawings where status='paid' and paid_at > $1::timestamptz - interval '1 hour' order by id", [iso(this.e.now())])) {
+      await this.job("xpost", `xpost:${d.id}`, async () => {
+        const m = d.moment_id === null ? null : midnights.moments.find((x) => x.id === Number(d.moment_id)) ?? null;
+        try { return { post: await this.e.postToX!(winnerPost({ sol: sol(d.gift_lamports), winner: d.winner_wallet, entries: Number(d.entry_count), place: m?.lead ?? null })) }; }
+        catch (err) { if (/^X said/.test((err as Error).message)) throw err; return { unsure: (err as Error).message }; } // No answer may still mean it was posted, so it isn't tried again.
+      });
+    }
   }
   private reload = async (id: unknown) => (await this.db.q("select * from nygf.drawings where id=$1", [id]))[0];
   private async void_(id: unknown, reason: string) {

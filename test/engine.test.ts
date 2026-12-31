@@ -157,3 +157,23 @@ it("keeps a coin address private until the coin exists, then uses it by itself",
   await w.engine.tick(); expect((await w.engine.current()).mint).toBeNull();
   w.chain.launched = true; w.clock.t += 60_000; await w.engine.tick(); expect((await w.engine.current()).mint).toBeTruthy();
 });
+
+describe("posts to X", () => {
+  it("signs requests the way X documents", async () => {
+    const { oauthHeader } = await import("../server/x.js");
+    // The worked example from X's own documentation.
+    const h = oauthHeader("POST", "https://api.twitter.com/1.1/statuses/update.json", { key: "xvz1evFS4wEEPTGEFPHBog", secret: "kAcSOqF21Fu85e7zjz7ZN2U4ZRhfV3WpwPAoE3Z7kBw", token: "370773112-GmHxMAgYyLbNEtIKZeRNFsMKPR9EyMZeS9weJAEb", tokenSecret: "LswwdoUaIvS8ltyTt5jkRh4J50vUPVVHtR2YPi5kE" }, "kYjzVBB8Y0ZFabxSWbWovY3uYSQ2pTgmZeNu2VS4cg", 1318622958, { status: "Hello Ladies + Gentlemen, a signed OAuth request!", include_entities: "true" });
+    expect(h).toContain('oauth_signature="hCtSmYh%2BiHYCEqBWrE7C7hYmtUk%3D"');
+  });
+  it("fits, and has no link", async () => {
+    const { winnerPost } = await import("../server/x.js");
+    const t = winnerPost({ sol: "0.25", winner: "7e8ndhMzZDM12rBt8y3sb5QXNDYP8gUFfN4AM5WckD2N", entries: 123456, place: "Marquesas Islands" });
+    expect(t.length).toBeLessThanOrEqual(280); expect(t).not.toMatch(/https?:|\w\.(com|fun|live|app)\b/);
+  });
+  it("announces a paid gift once, and doesn't retry when X never answered", async () => {
+    const w = await world(Date.UTC(2026, 11, 31, 10, 5)); const sent: string[] = [];
+    await w.db.q("insert into nygf.drawings(event_key,moment_id,gift_lamports,reserved_lamports,opens_at,closes_at,selects_at,drand_chain,drand_round,entry_policy,rules_version,status,entry_count,winner_wallet,paid_at) select 'x-test',0,100000000,0,$1::timestamptz - interval '1 hour',$1::timestamptz - interval '5 minutes',$1::timestamptz - interval '1 minute','c',1,'open','v','paid',3,'7e8ndhMzZDM12rBt8y3sb5QXNDYP8gUFfN4AM5WckD2N',$1::timestamptz", [new Date(w.clock.t - 60_000).toISOString()]);
+    w.engine.e.postToX = async (t) => { sent.push(t); throw new Error("timed out"); };
+    await w.engine.announce(); await w.engine.announce(); expect(sent).toHaveLength(1); expect(sent[0]).toContain("0.1 SOL"); expect(sent[0]).toContain("Kiritimati");
+  });
+});

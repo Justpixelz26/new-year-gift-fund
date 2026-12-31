@@ -5,6 +5,7 @@ import { connect } from "./db.js";
 import { Engine } from "./engine.js";
 import { feeds } from "./feeds.js";
 import { createApp } from "./http.js";
+import { poster, xKeys } from "./x.js";
 const require = createRequire(import.meta.url);
 
 /** Accepts the text Phantom exports (base58) or the Solana CLI's number list. The value is never logged. */
@@ -23,11 +24,11 @@ export function getApp() {
   app ??= (async () => {
     const env = process.env;
     if (!env.DATABASE_URL) throw new Error("DATABASE_URL is missing");
-    const signer = readKey(env.TREASURY_SECRET_KEY);
+    const x = xKeys(env), signer = readKey(env.TREASURY_SECRET_KEY);
     const chain = new SolanaChain(env.SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com", signer);
     const engine = new Engine({
       db: connect(env.DATABASE_URL), chain, feeds, now: Date.now,
-      helius: /^https:\/\/[^/]*mainnet[^/]*helius/.test((env.SOLANA_RPC_URL ?? "").trim()), livePayouts: env.LIVE_PAYOUTS === "true", signerAddress: signer ? signer.publicKey.toBase58() : null, robotCheck: Boolean(env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY),
+      helius: /^https:\/\/[^/]*mainnet[^/]*helius/.test((env.SOLANA_RPC_URL ?? "").trim()), postToX: x ? poster(x) : null, livePayouts: env.LIVE_PAYOUTS === "true", signerAddress: signer ? signer.publicKey.toBase58() : null, robotCheck: Boolean(env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY),
     });
     return createApp({
       engine, origin: env.SITE_ORIGIN || null, cronSecret: env.CRON_SECRET || null,

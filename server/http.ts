@@ -95,7 +95,7 @@ export function createApp(h: HttpEnv) {
       now: now(), live: blockers.length === 0, stage: !s.mint || !s.treasury ? "token" : s.paused ? "paused" : blockers.length ? "setup" : "live", mint: s.mint, treasury: s.treasury, paused: s.paused, policy: s.entryPolicy, rulesVersion: RULES_VERSION,
       sponsor: s.sponsorName ? { name: s.sponsorName, contact: s.sponsorContact } : null, turnstileSiteKey: h.turnstileSiteKey,
       // Yes or no only, so the setup can be checked from outside without showing anything private.
-      checks: { signerMatches: Boolean(s.treasury && engine.e.signerAddress === s.treasury), robotCheck: engine.e.robotCheck, helius: Boolean(engine.e.helius), livePayouts: engine.e.livePayouts },
+      checks: { signerMatches: Boolean(s.treasury && engine.e.signerAddress === s.treasury), robotCheck: engine.e.robotCheck, helius: Boolean(engine.e.helius), xPosts: Boolean(engine.e.postToX), livePayouts: engine.e.livePayouts },
       tiers: s.tiers, feeReserve: s.feeReserve, windowMinutes: s.windowMinutes, midnightOpenMinutes: s.midnightOpenMinutes, midnightCloseMinutes: s.midnightCloseMinutes, selectDelayMinutes: s.selectDelayMinutes,
       feeRoute: route ? { ok: route.ok, locked: route.locked, reason: route.reason ?? null } : null,
       treasuryState: t ? {
@@ -112,6 +112,12 @@ export function createApp(h: HttpEnv) {
     "GET history": async (_, url) => {
       const before = Number(url.searchParams.get("before") ?? 2 ** 31);
       return reply((await db.q(`${LIST} where d.status in ('paid','void') and d.id < $1 order by d.id desc limit 30`, [Number.isSafeInteger(before) ? before : 2 ** 31])).map(publicDrawing));
+    },
+    // Asks Cloudflare whether our secret key is real, using an answer that can't pass. Shows only yes or no.
+    "GET robot": async () => {
+      if (!h.turnstileSecret) return reply({ secret: false, codes: ["missing"] });
+      const j: any = await (await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ secret: h.turnstileSecret, response: "setup-check" }) })).json();
+      const codes: string[] = j["error-codes"] ?? []; return reply({ secret: !codes.some((c) => c.includes("secret")), codes }, 200, { "cache-control": "public, s-maxage=600" });
     },
     "GET archive": async () => reply((await db.q(
       `select c.moment_id as moment, c.at, c.recorded_at,
