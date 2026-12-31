@@ -16,7 +16,7 @@ export function Morning({ fund }: { fund: Fund | null }) {
           <h2>What happens to the money</h2>
           <div className="steps">
             <div><h3>Collecting</h3><p>Trades pay a creator fee. It builds up in Pump.fun's vaults, before and after the coin graduates, and a scheduled job moves it to the gift fund wallet every few minutes once there's enough to be worth the network cost.</p></div>
-            <div><h3>Sizing</h3><p>The gift depends on what's free to spend when it opens. Announced gifts, uncollected fees and the {reserve} SOL kept for network costs don't count. Once announced, a gift's size never changes.</p></div>
+            <div><h3>Sizing</h3><p>The first five gifts are planned at 0.5, 0.5, 1, 1 and 2 SOL. After those, or if the fund can't cover one, the gift depends on what's free to spend when it opens. Announced gifts, uncollected fees and the {reserve} SOL kept for network costs don't count. Once announced, a gift's size never changes.</p></div>
             <div><h3>Drawing</h3><p>When entry closes, the list of wallets is locked and its fingerprint is published. Minutes later, drand releases a random number that nobody could know in advance. A fixed formula turns it into one entry, with the same odds for each.</p></div>
             <div><h3>Paying</h3><p>The SOL is sent to the winning wallet automatically. A gift only shows as paid once Solana has finalised the payment and the amount and wallet have been checked.</p></div>
           </div>

@@ -11,6 +11,8 @@ export type Fund = {
   /** The coin's address. Shown at the top even before the coin exists on Solana; everything else waits for `mint`. */
   ca?: string | null;
   signup: boolean; signups: number; holdersEntered: number | null; holderMinimum: string;
+  /** Sizes set in advance for the next gifts, in order, and how many gifts came before them. */
+  plan?: string[]; given?: number;
   tiers: { from: string; gift: string }[]; feeReserve: string; windowMinutes: number; midnightOpenMinutes: number; midnightCloseMinutes: number; selectDelayMinutes: number;
   feeRoute: { ok: boolean; locked: boolean; reason: string | null } | null;
   treasuryState: { confirmed: string; pending: string | null; reserved: string; spendable: string; nextGift: string | null; usdMicros: string | null; priceAt: string | null; holders: number | null; holdersAt: string | null; takenAt: string; stale: boolean } | null;

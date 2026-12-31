@@ -182,7 +182,7 @@ export class SolanaChain implements Chain {
   finalizedBlockHeight() {
     return this.c.getBlockHeight("finalized");
   }
-  private tx = (signature: string) => this.c.getParsedTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 0 });
+  private tx = (signature: string) => this.c.getParsedTransaction(signature, { commitment: "finalized", maxSupportedTransactionVersion: 1 });
 
   async transfer(signature: string, from: string, to: string) {
     const t = await this.tx(signature);

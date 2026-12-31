@@ -58,6 +58,12 @@ export function giftFor(spendable: bigint, tiers: Tier[] = DEFAULT_TIERS): bigin
   return gift;
 }
 
+/** Tiers for the next gift when its size was set in advance. If the fund can't cover that size, the usual smaller ones stand in. */
+export function tiersFor(done: number, plan: bigint[], tiers: Tier[]): Tier[] {
+  const size = plan[done];
+  return size === undefined ? tiers : [...tiers.filter((t) => t.from < size && t.gift < size), { from: size, gift: size }];
+}
+
 /** Exact SOL text from lamports. No floating point. */
 export function sol(lamports: bigint | string | number, maxDecimals = 9): string {
   let v = BigInt(lamports);

@@ -1,6 +1,6 @@
 /** The background worker. Every step can run twice, stop halfway or start late without paying or drawing anything twice. */
 import midnights from "../src/data/midnights.json" with { type: "json" };
-import { MAX_PAYOUT, RENT_MINIMUM, RULES_VERSION, sol } from "../shared/config.js";
+import { MAX_PAYOUT, RENT_MINIMUM, RULES_VERSION, sol, tiersFor } from "../shared/config.js";
 import { DRAND, canonicalList, commitmentOf, roundAt, selectIndex, timeOfRound, verifyBeacon, verifyDrawing } from "../shared/draw.js";
 import type { Chain, LedgerTx } from "./chain.js";
 import type { Db, Row } from "./db.js";
@@ -200,6 +200,9 @@ export class Engine {
       [t.signature, moved === 0n ? "none" : gross > 0n ? "in" : "out", moved, fee, t.counterparty, type, t.slot, t.blockTime ? iso(t.blockTime * 1000) : null, t.failed ? "failed" : "finalized", gift?.drawing_id ?? null]);
   }
 
+  /** Gifts announced so far, leaving out cancelled ones. */
+  given = async () => Number((await this.db.q("select count(*)::int as n from nygf.drawings where status <> 'void'"))[0].n);
+
   // --- drawings -----------------------------------------------------------------------------------------------------
   async open(s: Settings) {
     if ((await this.blockers(s)).length) return "not live";
@@ -226,10 +229,10 @@ export class Engine {
     const opened: number[] = [];
     for (const ev of events) {
       const { lamports, slot } = await this.e.chain.balance(s.treasury!);
-      const round = roundAt(Math.ceil(ev.selects / 1000));
+      const round = roundAt(Math.ceil(ev.selects / 1000)), sizes = tiersFor(await this.given(), s.plan, s.tiers);
       const [{ id }] = await this.db.q(
         "select nygf.open_drawing($1,$2::int,$3::bigint,$4::bigint,$5::bigint,$6::text::jsonb,$7,$8,$9,$10,$11::bigint,$12,$13) as id",
-        [ev.key, ev.moment, lamports, slot, s.feeReserve + RENT_MINIMUM, JSON.stringify(jsonSafe(s.tiers)), iso(now), iso(ev.closes), iso(ev.selects), DRAND.chain, round, s.entryPolicy, RULES_VERSION]);
+        [ev.key, ev.moment, lamports, slot, s.feeReserve + RENT_MINIMUM, JSON.stringify(jsonSafe(sizes)), iso(now), iso(ev.closes), iso(ev.selects), DRAND.chain, round, s.entryPolicy, RULES_VERSION]);
       if (id) opened.push(Number(id));
     }
     if (opened.length) await this.snapshot(s);

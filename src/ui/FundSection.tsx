@@ -22,6 +22,22 @@ function Stairs({ tiers, have }: { tiers: { from: string; gift: string }[]; have
   );
 }
 
+/** Sizes set in advance for the first gifts. */
+function Plan({ sizes, given }: { sizes: string[]; given: number }) {
+  const max = Math.max(...sizes.map(Number));
+  return (
+    <ol className="stairs" aria-label="Sizes of the next gifts">
+      {sizes.slice(0, 5).map((g, i) => (
+        <li key={i} className={i === 0 ? "at" : ""} style={{ ["--h" as string]: `${Math.round(38 + 62 * (Number(g) / max))}%` }}>
+          <span className="step"><strong>{sol(g)}</strong><small>SOL gift</small></span>
+          <span className="need">Gift {given + i + 1}</span>
+          {i === 0 && <span className="sr">Next gift</span>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function FundSection({ fund, down }: { fund: Fund | null; down: boolean }) {
   const s = fund?.treasuryState ?? null, tiers = fund?.tiers ?? [["100000000", "100000000"], ["1000000000", "250000000"], ["3000000000", "500000000"], ["5000000000", "1000000000"], ["10000000000", "2000000000"]].map(([from, gift]) => ({ from, gift }));
   const have = s ? BigInt(s.spendable) : null, first = BigInt(tiers[0].from), short_ = have !== null && have < first ? first - have : null;
@@ -33,14 +49,14 @@ export function FundSection({ fund, down }: { fund: Fund | null; down: boolean }
         <div className="open">
           <h2>{s ? <>{sol(s.spendable, 3)} SOL ready to give</> : "Every trade fills the gift fund"}</h2>
           <p className="lede">
-            {s ? <>{s.usdMicros && <>About {usd(s.spendable, s.usdMicros)}. </>}{short_ !== null ? <>The next gift opens after {sol(short_, 4)} more SOL.</> : <>The next gift is {sol(s.nextGift!)} SOL.{above && <> It grows to {sol(above.gift)} SOL at {sol(above.from)} SOL.</>}</>}</>
+            {s ? <>{s.usdMicros && <>About {usd(s.spendable, s.usdMicros)}. </>}{short_ !== null ? <>The next gift opens after {sol(short_, 4)} more SOL.</> : <>The next gift is {sol(s.nextGift!)} SOL.{fund?.plan?.length ? <> The sizes of the next {fund.plan.length === 1 ? "gift is" : `${fund.plan.length} gifts are`} set in advance. After that, they follow the balance.</> : above && <> It grows to {sol(above.gift)} SOL at {sol(above.from)} SOL.</>}</>}</>
               : <>Pump.fun pays the coin's creator a small fee on each trade. Here, all of it will go to one public wallet that only gives it away.</>}
           </p>
           {down && <p className="warn">Live figures aren't loading. Trying again shortly.</p>}
           {!down && s?.stale && <p className="warn">These figures are from {when(s.takenAt)}. Fresh ones are late.</p>}
           {fund && !s && !down && <p className="note">The wallet and live figures appear here when the coin launches.</p>}
         </div>
-        <Stairs tiers={tiers} have={have} />
+        {fund?.plan?.length ? <Plan sizes={fund.plan} given={fund.given ?? 0} /> : <Stairs tiers={tiers} have={have} />}
         {short_ !== null && have !== null && <div className="toward"><progress max={1000} value={Number((have * 1000n) / first)} aria-label="Progress to the next gift" /><span>{Number((have * 100n) / first)}% of the way to a gift</span></div>}
 
         {s && fund && (

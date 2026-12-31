@@ -1,7 +1,7 @@
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import { BLOCKED_COUNTRIES, BLOCKED_REGIONS, DEFAULTS, RENT_MINIMUM, RULES_VERSION, SITE, giftFor } from "../shared/config.js";
+import { BLOCKED_COUNTRIES, BLOCKED_REGIONS, DEFAULTS, RENT_MINIMUM, RULES_VERSION, SITE, giftFor, tiersFor } from "../shared/config.js";
 import { ALGORITHM, DRAND } from "../shared/draw.js";
 import midnights from "../src/data/midnights.json" with { type: "json" };
 import type { Engine } from "./engine.js";
@@ -95,7 +95,7 @@ export function createApp(h: HttpEnv) {
       engine.get<any>("fee_route"),
     ]);
     const paid = (await db.q("select count(*)::int as n, coalesce(sum(gift_lamports),0)::text as total from nygf.drawings where status='paid'"))[0];
-    const t = snap[0], signups = (await db.q("select count(*)::int as n from nygf.signups where left_at is null"))[0].n, held = await engine.get<{ entered?: number }>("holders");
+    const t = snap[0], given = await engine.given(), signups = (await db.q("select count(*)::int as n from nygf.signups where left_at is null"))[0].n, held = await engine.get<{ entered?: number }>("holders");
     const reserved = await engine.reserved();
     const free = t ? BigInt(String(t.confirmed_lamports)) - s.feeReserve - RENT_MINIMUM - reserved : 0n;
     const spendable = free > 0n ? free : 0n;
@@ -105,10 +105,10 @@ export function createApp(h: HttpEnv) {
       // Yes or no only, so the setup can be checked from outside without showing anything private.
       checks: { signerMatches: Boolean(s.treasury && engine.e.signerAddress === s.treasury), robotCheck: engine.e.robotCheck, helius: Boolean(engine.e.helius), xKeys: Boolean(h.x), xPosts: h.x ? await h.x.connected() : false, livePayouts: engine.e.livePayouts },
       ca: s.mint ?? (await loadSettings(db)).mint, signup: signupOpen(s), signups, holdersEntered: s.mint ? held?.entered ?? null : null, holderMinimum: s.holderMinimum,
-      tiers: s.tiers, feeReserve: s.feeReserve, windowMinutes: s.windowMinutes, midnightOpenMinutes: s.midnightOpenMinutes, midnightCloseMinutes: s.midnightCloseMinutes, selectDelayMinutes: s.selectDelayMinutes,
+      plan: s.plan.slice(given), given, tiers: s.tiers, feeReserve: s.feeReserve, windowMinutes: s.windowMinutes, midnightOpenMinutes: s.midnightOpenMinutes, midnightCloseMinutes: s.midnightCloseMinutes, selectDelayMinutes: s.selectDelayMinutes,
       feeRoute: route ? { ok: route.ok, locked: route.locked, reason: route.reason ?? null } : null,
       treasuryState: t ? {
-        confirmed: t.confirmed_lamports, pending: t.pending_lamports, reserved, spendable, nextGift: giftFor(spendable, s.tiers),
+        confirmed: t.confirmed_lamports, pending: t.pending_lamports, reserved, spendable, nextGift: giftFor(spendable, tiersFor(given, s.plan, s.tiers)),
         usdMicros: t.sol_usd_micros, priceAt: t.price_at, holders: t.holders, holdersAt: t.holders_at, takenAt: t.taken_at, stale: now() - +new Date(t.taken_at) > 15 * 60_000,
       } : null,
       totals: { fees: totals[0].fees, gifts: totals[0].gifts, network: totals[0].network, deposits: totals[0].deposits, completed: paid.n, distributed: paid.total },
