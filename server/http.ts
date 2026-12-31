@@ -104,7 +104,7 @@ export function createApp(h: HttpEnv) {
       sponsor: s.sponsorName ? { name: s.sponsorName, contact: s.sponsorContact } : null, turnstileSiteKey: h.turnstileSiteKey,
       // Yes or no only, so the setup can be checked from outside without showing anything private.
       checks: { signerMatches: Boolean(s.treasury && engine.e.signerAddress === s.treasury), robotCheck: engine.e.robotCheck, helius: Boolean(engine.e.helius), xKeys: Boolean(h.x), xPosts: h.x ? await h.x.connected() : false, livePayouts: engine.e.livePayouts },
-      signup: signupOpen(s), signups, holdersEntered: s.mint ? held?.entered ?? null : null, holderMinimum: s.holderMinimum,
+      ca: s.mint ?? (await loadSettings(db)).mint, signup: signupOpen(s), signups, holdersEntered: s.mint ? held?.entered ?? null : null, holderMinimum: s.holderMinimum,
       tiers: s.tiers, feeReserve: s.feeReserve, windowMinutes: s.windowMinutes, midnightOpenMinutes: s.midnightOpenMinutes, midnightCloseMinutes: s.midnightCloseMinutes, selectDelayMinutes: s.selectDelayMinutes,
       feeRoute: route ? { ok: route.ok, locked: route.locked, reason: route.reason ?? null } : null,
       treasuryState: t ? {

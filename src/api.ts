@@ -8,6 +8,8 @@ export type FullDrawing = Drawing & { algorithm: string; drand: { name: string; 
 export type FundTx = { signature: string; direction: "in" | "out" | "none"; lamports: string; fee_lamports: string; type: "creator_fee" | "gift" | "network" | "deposit" | "other"; block_time: string | null; drawing_id: string | null };
 export type Fund = {
   now: number; live: boolean; stage: "token" | "setup" | "paused" | "live"; mint: string | null; treasury: string | null; policy: "holders" | "open"; rulesVersion: string; sponsor: { name: string; contact: string } | null; turnstileSiteKey: string | null;
+  /** The coin's address. Shown at the top even before the coin exists on Solana; everything else waits for `mint`. */
+  ca?: string | null;
   signup: boolean; signups: number; holdersEntered: number | null; holderMinimum: string;
   tiers: { from: string; gift: string }[]; feeReserve: string; windowMinutes: number; midnightOpenMinutes: number; midnightCloseMinutes: number; selectDelayMinutes: number;
   feeRoute: { ok: boolean; locked: boolean; reason: string | null } | null;

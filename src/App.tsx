@@ -89,7 +89,7 @@ export default function App() {
         <nav aria-label="Main">
           <a href="#midnights">Midnights</a><a href="#fund">Gift fund</a><a href="#results">Results</a><a href="#rules">Rules</a><a href="/archive">Archive</a><a className="onx" href={`https://x.com/${SITE.x}`} target="_blank" rel="noreferrer" aria-label={`${SITE.name} on X`}><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.2 2.3h3.4l-7.4 8.4 8.7 11.5h-6.8l-5.3-7-6.1 7H1.3l7.9-9L.9 2.3h7l4.8 6.4 5.5-6.4Zm-1.2 17.9h1.9L6.9 4.2h-2l12.1 16Z" /></svg></a>
         </nav>
-        {fund?.mint && <TopCA mint={fund.mint} />}
+        {(fund?.mint ?? fund?.ca) && <TopCA mint={(fund!.mint ?? fund!.ca)!} />}
       </header>
       {simulated && <p className="sim">Simulated clock, development build only</p>}
 
