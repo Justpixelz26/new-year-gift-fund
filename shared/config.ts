@@ -3,6 +3,7 @@ export const SITE = {
   name: "Midnight",
   ticker: "MIDNIGHT",
   x: "MidnightNY_2026",
+  url: "https://midnight2027.com",
 };
 
 export const SOL = 1_000_000_000n;

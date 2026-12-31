@@ -1,14 +1,15 @@
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import { BLOCKED_COUNTRIES, BLOCKED_REGIONS, DEFAULTS, RENT_MINIMUM, RULES_VERSION, giftFor } from "../shared/config.js";
+import { BLOCKED_COUNTRIES, BLOCKED_REGIONS, DEFAULTS, RENT_MINIMUM, RULES_VERSION, SITE, giftFor } from "../shared/config.js";
 import { ALGORITHM, DRAND } from "../shared/draw.js";
 import midnights from "../src/data/midnights.json" with { type: "json" };
 import type { Engine } from "./engine.js";
 import type { Row } from "./db.js";
+import type { XAccount } from "./x.js";
 import { jsonSafe, loadSettings, saveSetting, type Settings } from "./settings.js";
 
-export type HttpEnv = { engine: Engine; origin: string | null; cronSecret: string | null; adminWallets: string[]; turnstileSecret: string | null; turnstileSiteKey: string | null };
+export type HttpEnv = { engine: Engine; x?: XAccount | null; origin: string | null; cronSecret: string | null; adminWallets: string[]; turnstileSecret: string | null; turnstileSiteKey: string | null };
 class Stop extends Error { constructor(readonly status: number, message: string) { super(message); } }
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const same = (a: string, b: string) => timingSafeEqual(Buffer.from(sha(a)), Buffer.from(sha(b)));
@@ -77,6 +78,10 @@ export function createApp(h: HttpEnv) {
   /** People can sign up before the coin launches. It only needs the rules, a sponsor and the robot check. */
   const signupOpen = (s: Settings) => Boolean(s.counselApproved && s.sponsorName && s.sponsorContact && !s.paused && (engine.e.robotCheck || s.entryPolicy === "holders"));
 
+  const xReturn = `${h.origin ?? SITE.url}/api/x/callback`;
+  const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const page = (title: string, text: string) => new Response(`<!doctype html><meta name="viewport" content="width=device-width"><title>${esc(title)}</title><style>body{background:#000;color:#f4f6fb;font:18px/1.5 system-ui;margin:0;padding:18vh 24px;max-width:560px}h1{font-size:32px;line-height:1.15}</style><h1>${esc(title)}</h1><p>${esc(text)}</p>`, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+
   async function state() {
     const s = await engine.current();
     const [blockers, snap, totals, txs, live, done, route] = await Promise.all([
@@ -98,7 +103,7 @@ export function createApp(h: HttpEnv) {
       now: now(), live: blockers.length === 0, stage: !s.mint || !s.treasury ? "token" : s.paused ? "paused" : blockers.length ? "setup" : "live", mint: s.mint, treasury: s.treasury, paused: s.paused, policy: s.entryPolicy, rulesVersion: RULES_VERSION,
       sponsor: s.sponsorName ? { name: s.sponsorName, contact: s.sponsorContact } : null, turnstileSiteKey: h.turnstileSiteKey,
       // Yes or no only, so the setup can be checked from outside without showing anything private.
-      checks: { signerMatches: Boolean(s.treasury && engine.e.signerAddress === s.treasury), robotCheck: engine.e.robotCheck, helius: Boolean(engine.e.helius), xPosts: Boolean(engine.e.postToX), livePayouts: engine.e.livePayouts },
+      checks: { signerMatches: Boolean(s.treasury && engine.e.signerAddress === s.treasury), robotCheck: engine.e.robotCheck, helius: Boolean(engine.e.helius), xKeys: Boolean(h.x), xPosts: h.x ? await h.x.connected() : false, livePayouts: engine.e.livePayouts },
       signup: signupOpen(s), signups, holdersEntered: s.mint ? held?.entered ?? null : null, holderMinimum: s.holderMinimum,
       tiers: s.tiers, feeReserve: s.feeReserve, windowMinutes: s.windowMinutes, midnightOpenMinutes: s.midnightOpenMinutes, midnightCloseMinutes: s.midnightCloseMinutes, selectDelayMinutes: s.selectDelayMinutes,
       feeRoute: route ? { ok: route.ok, locked: route.locked, reason: route.reason ?? null } : null,
@@ -204,6 +209,27 @@ export function createApp(h: HttpEnv) {
       await limit(`enter:${ip(req)}`, 10, 60);
       await db.q("insert into nygf.signups(wallet,registered_at,left_at) values ($1,$2,$2) on conflict (wallet) do update set left_at=excluded.left_at", [s.wallet, iso(now())]);
       return reply({ ok: true });
+    },
+    // The owner opens this once and approves on X. Anyone may start it, but only the project's own X account is accepted at the end.
+    "GET x/connect": async (req) => {
+      if (!h.x) return page("X isn't set up yet", "Add X_CLIENT_ID and X_CLIENT_SECRET in Vercel first, then redeploy.");
+      await limit(`x:${ip(req)}`, 10, 600);
+      const state = randomBytes(24).toString("base64url"), verifier = randomBytes(48).toString("base64url");
+      await db.q("insert into nygf.nonces(nonce,wallet,message,expires_at) values ($1,'x-connect',$2,$3)", [state, verifier, iso(now() + 10 * 60_000)]);
+      return new Response(null, { status: 302, headers: { location: h.x.authorizeUrl(state, verifier, xReturn), "cache-control": "no-store" } });
+    },
+    "GET x/callback": async (req, url) => {
+      if (!h.x) return page("X isn't set up yet", "Add X_CLIENT_ID and X_CLIENT_SECRET in Vercel first, then redeploy.");
+      await limit(`x:${ip(req)}`, 10, 600);
+      const code = url.searchParams.get("code"), state = url.searchParams.get("state");
+      const again = "Open midnight2027.com/api/x/connect to try again.";
+      if (!code || !state) return page("X wasn't connected", `The request was cancelled on X. ${again}`);
+      const n = (await db.q("update nygf.nonces set used_at=$2 where nonce=$1 and wallet='x-connect' and used_at is null and expires_at > $2 returning message", [state, iso(now())]))[0];
+      if (!n) return page("That link has expired", again);
+      try {
+        const r = await h.x.connect(code, n.message, xReturn);
+        return r.ok ? page(`@${r.name} is connected`, "Winners will be posted there automatically. You can close this page.") : page("That's a different X account", `You approved it as @${r.name}. Switch to @${SITE.x} on X first. ${again}`);
+      } catch (err) { console.error("x connect", (err as Error).message); return page("X didn't accept it", `${(err as Error).message}. ${again}`); }
     },
     "GET cron": async (req) => {
       if (!h.cronSecret || !same(req.headers.get("authorization") ?? "", `Bearer ${h.cronSecret}`)) throw new Stop(401, "No.");

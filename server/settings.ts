@@ -43,7 +43,7 @@ export const jsonSafe = (v: unknown): any => JSON.parse(JSON.stringify(v, (_, x)
 
 export async function loadSettings(db: Db): Promise<Settings> {
   const s: any = { ...DEFAULT_SETTINGS };
-  for (const { key, value } of await db.q("select key, value from nygf.config where key <> 'holder_list'")) if (key in FIELDS) s[key] = FIELDS[key as keyof Settings](value);
+  for (const { key, value } of await db.q("select key, value from nygf.config where key not in ('holder_list','x_tokens')")) if (key in FIELDS) s[key] = FIELDS[key as keyof Settings](value);
   return s;
 }
 export async function saveSetting(db: Db, wallet: string, key: string, value: unknown) {

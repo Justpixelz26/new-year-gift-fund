@@ -5,7 +5,7 @@ import { DRAND, canonicalList, commitmentOf, roundAt, selectIndex, timeOfRound, 
 import type { Chain, LedgerTx } from "./chain.js";
 import type { Db, Row } from "./db.js";
 import { jsonSafe, loadSettings, type Settings } from "./settings.js";
-import { winnerPost, type PostToX } from "./x.js";
+import { winnerPost, type PostToX, type XAccount } from "./x.js";
 
 export type Feeds = {
   beacon(round: number): Promise<string>;
@@ -18,8 +18,8 @@ export type Env = {
   signerAddress: string | null;
   /** True when Solana is reached through the owner's Helius mainnet connection. */
   helius?: boolean;
-  /** Posts to the project's X account. Missing until its keys are set. */
-  postToX?: PostToX | null;
+  /** The project's X account. Missing until its app keys are set. */
+  x?: Pick<XAccount, "poster"> | null;
   /** The owner's own wallets. They never take part. */
   insiders?: string[];
   /** Whether Cloudflare Turnstile is configured */
@@ -248,11 +248,16 @@ export class Engine {
   }
   /** One post per paid gift, only once Solana has confirmed the payment, and only while it's still news. */
   async announce() {
-    if (!this.e.postToX) return;
-    for (const d of await this.db.q("select * from nygf.drawings where status='paid' and paid_at > $1::timestamptz - interval '1 hour' order by id", [iso(this.e.now())])) {
+    if (!this.e.x) return;
+    const due = await this.db.q("select * from nygf.drawings where status='paid' and paid_at > $1::timestamptz - interval '1 hour' order by id", [iso(this.e.now())]);
+    if (!due.length) return;
+    let post: PostToX | null = null;
+    for (const d of due) {
       await this.job("xpost", `xpost:${d.id}`, async () => {
+        post ??= await this.e.x!.poster();
+        if (!post) return { skipped: "X isn't connected" };
         const m = d.moment_id === null ? null : midnights.moments.find((x) => x.id === Number(d.moment_id)) ?? null;
-        try { return { post: await this.e.postToX!(winnerPost({ sol: sol(d.gift_lamports), winner: d.winner_wallet, entries: Number(d.entry_count), place: m?.lead ?? null })) }; }
+        try { return { post: await post(winnerPost({ sol: sol(d.gift_lamports), winner: d.winner_wallet, entries: Number(d.entry_count), place: m?.lead ?? null })) }; }
         catch (err) { if (/^X said/.test((err as Error).message)) throw err; return { unsure: (err as Error).message }; } // No answer may still mean it was posted, so it isn't tried again.
       });
     }

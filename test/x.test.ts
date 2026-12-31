@@ -1,0 +1,47 @@
+import { expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { createApp } from "../server/http.js";
+import { XAccount, seal, unseal } from "../server/x.js";
+import { world } from "./fake.js";
+
+const app = { id: "client", secret: "shh" };
+async function rig(username = "MidnightNY_2026") {
+  const w = await world(), calls: { url: string; auth: string; body: string }[] = []; let n = 0; const s = { name: username, used: new Set<string>() };
+  const http = (async (url: string, o: any) => {
+    const body = String(o.body ?? ""); calls.push({ url, auth: o.headers.authorization, body });
+    const j = (status: number, v: unknown) => new Response(JSON.stringify(v), { status });
+    if (url.endsWith("/oauth2/token")) {
+      const p = new URLSearchParams(body), r = p.get("refresh_token");
+      if (r && s.used.has(r)) return j(400, { error: "invalid_request" }); if (r) s.used.add(r);
+      n++; return j(200, { access_token: `a${n}`, refresh_token: `r${n}`, expires_in: 7200 });
+    }
+    if (url.endsWith("/users/me")) return j(200, { data: { username: s.name } });
+    return j(201, { data: { id: "99" } });
+  }) as typeof fetch;
+  const x = new XAccount(w.db, app, "MidnightNY_2026", () => w.clock.t, http); w.engine.e.x = x;
+  const site = createApp({ engine: w.engine, x, origin: null, cronSecret: null, adminWallets: [], turnstileSecret: null, turnstileSiteKey: null });
+  const get = (p: string) => site(new Request(`https://localhost/api/${p}`), p.split("?")[0]);
+  const approve = async () => { const to = new URL((await get("x/connect")).headers.get("location")!); return { to, res: await get(`x/callback?code=c1&state=${to.searchParams.get("state")}`) }; };
+  return { ...w, x, calls, s, get, approve };
+}
+it("connects the project's account, once per link, and stores the pass locked", async () => {
+  const r = await rig(); const { to, res } = await r.approve(); const html = await res.text();
+  expect(html).toContain("@MidnightNY_2026 is connected"); expect(to.origin + to.pathname).toBe("https://x.com/i/oauth2/authorize");
+  expect(to.searchParams.get("redirect_uri")).toBe("https://midnight2027.com/api/x/callback"); expect(to.searchParams.get("scope")).toBe("tweet.read tweet.write users.read offline.access");
+  const p = new URLSearchParams(r.calls[0].body); expect(createHash("sha256").update(p.get("code_verifier")!).digest("base64url")).toBe(to.searchParams.get("code_challenge"));
+  expect(r.calls[0].auth).toBe(`Basic ${Buffer.from("client:shh").toString("base64")}`);
+  const [row] = await r.db.q("select value from nygf.config where key='x_tokens'"); expect(String(row.value)).not.toMatch(/"access"|r1/);
+  expect(await (await r.get(`x/callback?code=c1&state=${to.searchParams.get("state")}`)).text()).toContain("expired");
+  const state: any = await (await r.get("state")).json(); expect(state.checks.xPosts).toBe(true); expect(JSON.stringify(state)).not.toContain(String(row.value));
+});
+it("turns away any other account", async () => {
+  const r = await rig("someone_else"); expect(await (await r.approve()).res.text()).toContain("different X account"); expect(await r.x.connected()).toBe(false); expect(await r.x.poster()).toBeNull();
+});
+it("renews the pass for hours on end, never reusing an old one", async () => {
+  const r = await rig(); await r.approve();
+  for (let i = 0; i < 6; i++) { r.clock.t += 2 * 3_600_000; expect(await (await r.x.poster())!("hi")).toBe("99"); }
+  expect(r.calls.filter((c) => c.body.includes("grant_type=refresh_token"))).toHaveLength(6); expect(r.calls.at(-1)!.auth).toBe("Bearer a7");
+});
+it("can't be opened with the wrong key", () => {
+  const t = { access: "a", refresh: "b", expires: 1 }; const x = seal(app, t); expect(unseal(app, x)).toEqual(t); expect(unseal({ ...app, secret: "no" }, x)).toBeNull(); expect(unseal(app, "junk")).toBeNull();
+});

@@ -1,3 +1,4 @@
+import { SITE } from "../shared/config.js";
 import { createRequire } from "node:module";
 import { Keypair } from "@solana/web3.js";
 import { SolanaChain } from "./chain.js";
@@ -5,7 +6,7 @@ import { connect } from "./db.js";
 import { Engine } from "./engine.js";
 import { feeds } from "./feeds.js";
 import { createApp } from "./http.js";
-import { poster, xKeys } from "./x.js";
+import { XAccount, xApp } from "./x.js";
 const require = createRequire(import.meta.url);
 
 /** Accepts the text Phantom exports (base58) or the Solana CLI's number list. The value is never logged. */
@@ -24,16 +25,17 @@ export function getApp() {
   app ??= (async () => {
     const env = process.env;
     if (!env.DATABASE_URL) throw new Error("DATABASE_URL is missing");
-    const x = xKeys(env), signer = readKey(env.TREASURY_SECRET_KEY);
+    const app = xApp(env), signer = readKey(env.TREASURY_SECRET_KEY);
     const chain = new SolanaChain(env.SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com", signer);
     const adminWallets = (env.ADMIN_WALLETS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    const db = connect(env.DATABASE_URL), x = app ? new XAccount(db, app, SITE.x) : null;
     const engine = new Engine({
       insiders: adminWallets,
-      db: connect(env.DATABASE_URL), chain, feeds, now: Date.now,
-      helius: /^https:\/\/[^/]*mainnet[^/]*helius/.test((env.SOLANA_RPC_URL ?? "").trim()), postToX: x ? poster(x) : null, livePayouts: env.LIVE_PAYOUTS === "true", signerAddress: signer ? signer.publicKey.toBase58() : null, robotCheck: Boolean(env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY),
+      db, chain, feeds, now: Date.now,
+      helius: /^https:\/\/[^/]*mainnet[^/]*helius/.test((env.SOLANA_RPC_URL ?? "").trim()), x, livePayouts: env.LIVE_PAYOUTS === "true", signerAddress: signer ? signer.publicKey.toBase58() : null, robotCheck: Boolean(env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY),
     });
     return createApp({
-      engine, origin: env.SITE_ORIGIN || null, cronSecret: env.CRON_SECRET || null,
+      engine, x, origin: env.SITE_ORIGIN || null, cronSecret: env.CRON_SECRET || null,
       adminWallets,
       turnstileSecret: env.TURNSTILE_SECRET_KEY || null, turnstileSiteKey: env.TURNSTILE_SITE_KEY || null,
     });
