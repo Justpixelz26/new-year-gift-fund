@@ -5,6 +5,7 @@ import { SITE, sol, usd } from "../../shared/config";
 import { useFund, type Drawing } from "../api";
 import { HOUR_CLIP, middleOfHour, pinAt, showPin, steady } from "../broadcast";
 import { CITIES, MOMENTS, TOTAL_ZONES, citiesOf, localClock, now, pad, passed, split, zonesPassed } from "../lib";
+import { INTRO, Intro, introAt, slideAt } from "./Intro";
 import "../live.css";
 
 const SCENE = 20_000, SHOW = 50_000, WINNER = 5 * 60_000, CLOSE = 60_000;
@@ -47,13 +48,14 @@ function Wallet({ of }: { of: string }) {
 }
 
 export default function Live() {
-  const [t, setT] = useState(now), { fund } = useFund(), born = useRef(Date.now());
+  const [t, setT] = useState(now), { fund } = useFund(), born = useRef(Date.now()), opened = useRef(t);
   useEffect(() => { document.body.classList.add("onair"); document.title = `${SITE.name} live`; const i = setInterval(() => setT(now()), 200); return () => { clearInterval(i); document.body.classList.remove("onair"); }; }, []);
   const n = passed(t), next = MOMENTS[n] ?? null, last = MOMENTS[n - 1] ?? null, until = next ? next.at * 1000 - t : Infinity, since = last ? t - last.at * 1000 : Infinity;
 
   const won = useMemo(() => [...(fund?.drawings ?? []), ...(fund?.history ?? [])].filter((d): d is Drawing & { winner: string; drawnAt: string } => Boolean(d.winner && d.drawnAt)).sort((a, b) => +new Date(b.drawnAt) - +new Date(a.drawnAt)), [fund]);
   const fresh = won.find((d) => { const age = t - +new Date(d.drawnAt); return age >= 0 && age < WINNER; }), open = fund?.drawings.find((d) => d.status === "open" && +new Date(d.closesAt) > t);
-  const phase: "show" | "close" | "winner" | "scenes" = since < SHOW ? "show" : until <= CLOSE ? "close" : fresh ? "winner" : "scenes";
+  const intro = next && until > INTRO + 2 * CLOSE ? introAt(t, opened.current) : null, slide = intro === null ? 0 : slideAt(intro);
+  const phase: "show" | "close" | "winner" | "intro" | "scenes" = since < SHOW ? "show" : until <= CLOSE ? "close" : fresh ? "winner" : intro !== null ? "intro" : "scenes";
 
   // A page that films itself for 26 hours starts fresh now and then, never near a midnight.
   useEffect(() => { if (phase === "scenes" && until > 12 * 60_000 && Date.now() - born.current > 4 * 3_600_000) location.reload(); }, [phase, until]);
@@ -63,9 +65,9 @@ export default function Live() {
 
   const tick = Math.floor(t / SCENE);
   const order: Scene[] = [next ? "count" : "done", "gift", ...(next ? ["count" as const] : []), ...(won.length ? ["winners" as const] : []), ...(next ? ["ahead" as const] : []), ...(last ? ["earlier" as const] : [])];
-  const scene: Scene = next && until < 5 * 60_000 ? "count" : order[tick % order.length];
+  const scene: Scene = next && (until < 5 * 60_000 || (intro === null && introAt(t - SCENE, opened.current) !== null)) ? "count" : order[tick % order.length];
   const back = last ? MOMENTS[(tick * 7) % n] : null, d = next ? split(until) : null, hour = middleOfHour(t);
-  const fire = phase === "show" ? last!.id : phase === "close" ? next!.id : phase === "winner" ? fresh!.moment ?? last?.id ?? null : phase === "scenes" && scene === "earlier" ? back!.id : null;
+  const fire = phase === "show" ? last!.id : phase === "close" ? next!.id : phase === "winner" ? fresh!.moment ?? last?.id ?? null : phase === "intro" && slide === 0 ? next!.id : phase === "scenes" && scene === "earlier" ? back!.id : null;
   const src = fire !== null ? `/clips/show-${fire}.webm` : `/clips/hour-${new Date(t).getUTCHours()}.webm`;
   const sees = useMemo(() => Boolean(next && steady(hour, next.lat, next.lng)), [next, hour]);
   const pin: Place = next && (phase === "close" || (fire === null && sees && (scene === "count" || scene === "ahead"))) ? { lat: next.lat, lng: next.lng, name: next.lead } : null;
@@ -87,6 +89,8 @@ export default function Live() {
         <p className="soft">{fresh!.entries ? `Picked from ${fresh!.entries.toLocaleString("en-US")} ${fresh!.entries === 1 ? "entry" : "entries"} with public randomness. ` : ""}Check the draw at {location.host}</p>
       </section>}
 
+      {phase === "intro" && <section key={`intro-${slide}`} className={slide === 0 ? "intro low" : "intro"}><Intro slide={slide} place={next!.lead} /></section>}
+
       {phase === "scenes" && <section key={`${scene}-${scene === "count" ? next?.id : tick}`} className={scene === "earlier" ? "low" : ""}>
         {scene === "count" && d && <><p className="over">2027 reaches</p><h1 className="city">{next!.lead}</h1><p className="digits">{([[d.h + d.d * 24, "h"], [d.m, "m"], [d.s, "s"]] as const).map(([v, u]) => <span key={u}>{pad(v).split("").map((c, i) => <i key={i}>{c}</i>)}<small>{u}</small></span>)}</p><p>{next!.also}</p></>}
         {scene === "done" && <><h1 className="city">2027 is everywhere</h1><p>All {TOTAL_ZONES} time zones have made it.</p></>}
@@ -99,7 +103,7 @@ export default function Live() {
       </section>}
 
       <footer>
-        <p>{open && left ? <><b>{sol(open.gift)} SOL gift.</b> Enter free at {location.host} <em>{left.h ? `${left.h}h ` : ""}{pad(left.m)}m {pad(left.s)}s left</em></> : fire !== null && phase !== "winner" && phase !== "close" ? "Fireworks animated by this site" : <>{location.host}<span className="handle">@{SITE.x} on X</span></>}</p>
+        <p>{open && left ? <><b>{sol(open.gift)} SOL gift.</b> Enter free at {location.host} <em>{left.h ? `${left.h}h ` : ""}{pad(left.m)}m {pad(left.s)}s left</em></> : fire !== null && phase !== "winner" && phase !== "close" && phase !== "intro" ? "Fireworks animated by this site" : <>{location.host}<span className="handle">@{SITE.x} on X</span></>}</p>
         <div className="ruler"><i style={{ width: `${Math.min(100, Math.max(0, ((t / 1000 - A) / (B - A)) * 100))}%` }} />{MOMENTS.map((m) => <s key={m.id} className={m.id < n ? "on" : m.id === n ? "up" : ""} style={{ left: `${((m.at - A) / (B - A)) * 100}%` }} />)}</div>
         <p className="tally">{zonesPassed(t)} of {TOTAL_ZONES} time zones in 2027</p>
       </footer>
