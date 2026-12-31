@@ -42,6 +42,20 @@ function Clip({ src, pin, hour, hold }: { src: string; pin: Place; hour: number;
   return <div ref={box} className={src.includes("/hour") ? "film planet" : "film"}><div ref={dot} className="spot"><i /><span>{pin?.name}</span></div></div>;
 }
 
+/** Quiet music under the stream. A browser that wants a tap first gets one; /live?music=off keeps it silent. */
+function useMusic() {
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("music") === "off") return;
+    const a = new Audio("/music.mp3"); a.loop = true; a.volume = 0.8; let told = false, retry = 0;
+    const tell = (s: string) => { if (!told) { told = true; fetch(`/api/sound?is=${s}`).catch(() => {}); } };
+    const start = () => a.play().then(() => tell("on"), (e) => { if (e.name === "NotAllowedError") tell("blocked"); });
+    a.addEventListener("error", () => { retry = window.setTimeout(() => { a.load(); start(); }, 8000); });
+    start(); const tap = () => { if (a.paused) start(); };
+    addEventListener("pointerdown", tap); addEventListener("keydown", tap);
+    return () => { clearTimeout(retry); a.pause(); a.removeAttribute("src"); removeEventListener("pointerdown", tap); removeEventListener("keydown", tap); };
+  }, []);
+}
+
 function Wallet({ of }: { of: string }) {
   const half = Math.ceil(of.length / 2);
   return <h1 className="wallet" aria-label={of}><span><b>{of.slice(0, 4)}</b>{of.slice(4, half)}</span><span>{of.slice(half, -4)}<b>{of.slice(-4)}</b></span></h1>;
@@ -50,6 +64,7 @@ function Wallet({ of }: { of: string }) {
 export default function Live() {
   const [t, setT] = useState(now), { fund } = useFund(), born = useRef(Date.now()), opened = useRef(t);
   useEffect(() => { document.body.classList.add("onair"); document.title = `${SITE.name} live`; const i = setInterval(() => setT(now()), 200); return () => { clearInterval(i); document.body.classList.remove("onair"); }; }, []);
+  useMusic();
   const n = passed(t), next = MOMENTS[n] ?? null, last = MOMENTS[n - 1] ?? null, until = next ? next.at * 1000 - t : Infinity, since = last ? t - last.at * 1000 : Infinity;
 
   const won = useMemo(() => [...(fund?.drawings ?? []), ...(fund?.history ?? [])].filter((d): d is Drawing & { winner: string; drawnAt: string } => Boolean(d.winner && d.drawnAt)).sort((a, b) => +new Date(b.drawnAt) - +new Date(a.drawnAt)), [fund]);

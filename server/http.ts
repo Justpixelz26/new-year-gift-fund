@@ -231,6 +231,12 @@ export function createApp(h: HttpEnv) {
         return r.ok ? page(`@${r.name} is connected`, "Winners will be posted there automatically. You can close this page.") : page("That's a different X account", `You approved it as @${r.name}. Switch to @${SITE.x} on X first. ${again}`);
       } catch (err) { console.error("x connect", (err as Error).message); return page("X didn't accept it", `${(err as Error).message}. ${again}`); }
     },
+    // The stream page reports whether its browser let the music start, so a silent stream can be explained.
+    "GET sound": async (req, url) => {
+      await limit(`sound:${ip(req)}`, 6, 600);
+      console.log("stream sound", url.searchParams.get("is") === "on" ? "on" : "blocked", /Linux x86/.test(req.headers.get("user-agent") ?? "") ? "server browser" : "visitor");
+      return reply({ ok: true });
+    },
     "GET cron": async (req) => {
       if (!h.cronSecret || !same(req.headers.get("authorization") ?? "", `Bearer ${h.cronSecret}`)) throw new Stop(401, "No.");
       await engine.tick();

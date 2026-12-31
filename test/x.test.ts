@@ -31,7 +31,7 @@ it("connects the project's account, once per link, and stores the pass locked", 
   expect(to.searchParams.get("redirect_uri")).toBe("https://midnight2027.com/api/x/callback"); expect(to.searchParams.get("scope")).toBe("tweet.read tweet.write users.read media offline.access");
   const p = new URLSearchParams(r.calls[0].body); expect(createHash("sha256").update(p.get("code_verifier")!).digest("base64url")).toBe(to.searchParams.get("code_challenge"));
   expect(r.calls[0].auth).toBe(`Basic ${Buffer.from("client:shh").toString("base64")}`);
-  const [row] = await r.db.q("select value from nygf.config where key='x_tokens'"); expect(String(row.value)).not.toMatch(/"access"|r1/);
+  const [row] = await r.db.q("select value from nygf.config where key='x_tokens'"); expect(String(row.value)).not.toMatch(/"access"|"r1"/);
   expect(await (await r.get(`x/callback?code=c1&state=${to.searchParams.get("state")}`)).text()).toContain("expired");
   const state: any = await (await r.get("state")).json(); expect(state.checks.xPosts).toBe(true); expect(JSON.stringify(state)).not.toContain(String(row.value));
 });
