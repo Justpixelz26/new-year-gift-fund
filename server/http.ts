@@ -95,7 +95,7 @@ export function createApp(h: HttpEnv) {
       now: now(), live: blockers.length === 0, stage: !s.mint || !s.treasury ? "token" : s.paused ? "paused" : blockers.length ? "setup" : "live", mint: s.mint, treasury: s.treasury, paused: s.paused, policy: s.entryPolicy, rulesVersion: RULES_VERSION,
       sponsor: s.sponsorName ? { name: s.sponsorName, contact: s.sponsorContact } : null, turnstileSiteKey: h.turnstileSiteKey,
       // Yes or no only, so the setup can be checked from outside without showing anything private.
-      checks: { signerMatches: Boolean(s.treasury && engine.e.signerAddress === s.treasury), robotCheck: engine.e.robotCheck, livePayouts: engine.e.livePayouts },
+      checks: { signerMatches: Boolean(s.treasury && engine.e.signerAddress === s.treasury), robotCheck: engine.e.robotCheck, helius: Boolean(engine.e.helius), livePayouts: engine.e.livePayouts },
       tiers: s.tiers, feeReserve: s.feeReserve, windowMinutes: s.windowMinutes, midnightOpenMinutes: s.midnightOpenMinutes, midnightCloseMinutes: s.midnightCloseMinutes, selectDelayMinutes: s.selectDelayMinutes,
       feeRoute: route ? { ok: route.ok, locked: route.locked, reason: route.reason ?? null } : null,
       treasuryState: t ? {

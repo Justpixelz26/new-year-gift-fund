@@ -15,6 +15,8 @@ export type Env = {
   /** The master switch, set in the server's environment. Off means no drawing opens and no SOL moves out. */
   livePayouts: boolean;
   signerAddress: string | null;
+  /** True when Solana is reached through the owner's Helius mainnet connection. */
+  helius?: boolean;
   /** Whether Cloudflare Turnstile is configured */
   robotCheck: boolean;
 };
