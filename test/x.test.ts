@@ -5,7 +5,7 @@ import { XAccount, seal, unseal } from "../server/x.js";
 import { world } from "./fake.js";
 
 const app = { id: "client", secret: "shh" };
-async function rig(username = "MidnightNY_2026") {
+async function rig(username = "MidnightNY_2027") {
   const w = await world(), calls: { url: string; auth: string; body: string }[] = []; let n = 0; const s = { name: username, used: new Set<string>(), scope: "tweet.write" };
   const http = (async (url: string, o: any) => {
     const body = String(o.body ?? ""); calls.push({ url, auth: o.headers.authorization, body });
@@ -19,7 +19,7 @@ async function rig(username = "MidnightNY_2026") {
     if (url.endsWith("/media/upload")) return j(200, { data: { id: "m1" } });
     return j(201, { data: { id: "99" } });
   }) as typeof fetch;
-  const x = new XAccount(w.db, app, "MidnightNY_2026", () => w.clock.t, http); w.engine.e.x = x;
+  const x = new XAccount(w.db, app, "MidnightNY_2027", () => w.clock.t, http); w.engine.e.x = x;
   const site = createApp({ engine: w.engine, x, origin: null, cronSecret: null, adminWallets: [], turnstileSecret: null, turnstileSiteKey: null });
   const get = (p: string) => site(new Request(`https://localhost/api/${p}`), p.split("?")[0]);
   const approve = async () => { const to = new URL((await get("x/connect")).headers.get("location")!); return { to, res: await get(`x/callback?code=c1&state=${to.searchParams.get("state")}`) }; };
@@ -27,7 +27,7 @@ async function rig(username = "MidnightNY_2026") {
 }
 it("connects the project's account, once per link, and stores the pass locked", async () => {
   const r = await rig(); const { to, res } = await r.approve(); const html = await res.text();
-  expect(html).toContain("@MidnightNY_2026 is connected"); expect(to.origin + to.pathname).toBe("https://x.com/i/oauth2/authorize");
+  expect(html).toContain("@MidnightNY_2027 is connected"); expect(to.origin + to.pathname).toBe("https://x.com/i/oauth2/authorize");
   expect(to.searchParams.get("redirect_uri")).toBe("https://midnight2027.com/api/x/callback"); expect(to.searchParams.get("scope")).toBe("tweet.read tweet.write users.read media offline.access");
   const p = new URLSearchParams(r.calls[0].body); expect(createHash("sha256").update(p.get("code_verifier")!).digest("base64url")).toBe(to.searchParams.get("code_challenge"));
   expect(r.calls[0].auth).toBe(`Basic ${Buffer.from("client:shh").toString("base64")}`);

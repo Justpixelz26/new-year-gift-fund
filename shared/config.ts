@@ -2,7 +2,7 @@
 export const SITE = {
   name: "Midnight",
   ticker: "MIDNIGHT",
-  x: "MidnightNY_2026",
+  x: "MidnightNY_2027",
   url: "https://midnight2027.com",
 };
 
