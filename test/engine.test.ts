@@ -160,14 +160,16 @@ it("keeps a coin address private until the coin exists, then uses it by itself",
 
 describe("posts to X", () => {
   it("fits, and has no link", async () => {
-    const { winnerPost } = await import("../server/x.js");
-    const t = winnerPost({ sol: "0.25", winner: "7e8ndhMzZDM12rBt8y3sb5QXNDYP8gUFfN4AM5WckD2N", entries: 123456, place: "Marquesas Islands" });
-    expect(t.length).toBeLessThanOrEqual(280); expect(t).not.toMatch(/https?:|\w\.(com|fun|live|app)\b/);
+    const { winnerPicture, winnerPost } = await import("../server/x.js");
+    const winner = "7e8ndhMzZDM12rBt8y3sb5QXNDYP8gUFfN4AM5WckD2N", t = winnerPost({ sol: "0.25", winner, payout: "5".repeat(88), entries: 123456, place: "Marquesas Islands" });
+    expect(t).toContain(`https://solscan.io/account/${winner}\n`); expect(t).toContain(`https://solscan.io/tx/${"5".repeat(88)}\n`);
+    expect(t.replace(/https:\S+/g, "x".repeat(23)).length).toBeLessThanOrEqual(280); // X counts every link as 23
+    const { existsSync } = await import("node:fs"); for (let i = 0; i < 37; i++) expect(existsSync(`public${winnerPicture(i)}`)).toBe(true); expect(existsSync(`public${winnerPicture(null)}`)).toBe(true);
   });
   it("announces a paid gift once, and doesn't retry when X never answered", async () => {
     const w = await world(Date.UTC(2026, 11, 31, 10, 5)); const sent: string[] = [];
     await w.db.q("insert into nygf.drawings(event_key,moment_id,gift_lamports,reserved_lamports,opens_at,closes_at,selects_at,drand_chain,drand_round,entry_policy,rules_version,status,entry_count,winner_wallet,paid_at) select 'x-test',0,100000000,0,$1::timestamptz - interval '1 hour',$1::timestamptz - interval '5 minutes',$1::timestamptz - interval '1 minute','c',1,'open','v','paid',3,'7e8ndhMzZDM12rBt8y3sb5QXNDYP8gUFfN4AM5WckD2N',$1::timestamptz", [new Date(w.clock.t - 60_000).toISOString()]);
-    w.engine.e.x = { canSendPictures: async () => true, poster: async () => async (t: string) => { sent.push(t); throw new Error("timed out"); } };
+    w.engine.e.x = { canSendPictures: async () => true, poster: async () => async (t: string, i?: Uint8Array) => { sent.push(t); expect(i).toHaveLength(3); throw new Error("timed out"); } };
     await w.engine.announce(); await w.engine.announce(); expect(sent).toHaveLength(1); expect(sent[0]).toContain("0.1 SOL"); expect(sent[0]).toContain("Kiritimati");
   });
 });

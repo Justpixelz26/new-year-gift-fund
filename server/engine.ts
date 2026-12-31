@@ -5,7 +5,7 @@ import { DRAND, canonicalList, commitmentOf, roundAt, selectIndex, timeOfRound, 
 import type { Chain, LedgerTx } from "./chain.js";
 import type { Db, Row } from "./db.js";
 import { jsonSafe, loadSettings, type Settings } from "./settings.js";
-import { winnerPost, type PostToX, type XAccount } from "./x.js";
+import { winnerPicture, winnerPost, type PostToX, type XAccount } from "./x.js";
 
 export type Feeds = {
   beacon(round: number): Promise<string>;
@@ -260,7 +260,11 @@ export class Engine {
         post ??= await this.e.x!.poster();
         if (!post) return { skipped: "X isn't connected" };
         const m = d.moment_id === null ? null : midnights.moments.find((x) => x.id === Number(d.moment_id)) ?? null;
-        try { return { post: await post(winnerPost({ sol: sol(d.gift_lamports), winner: d.winner_wallet, entries: Number(d.entry_count), place: m?.lead ?? null })) }; }
+        const text = winnerPost({ sol: sol(d.gift_lamports), winner: d.winner_wallet, payout: d.payout_signature, entries: Number(d.entry_count), place: m?.lead ?? null });
+        // The news matters more than the picture, so a picture problem never holds the post back.
+        const image = (await this.e.x!.canSendPictures()) ? await this.e.feeds.picture(winnerPicture(m?.id ?? null)).catch(() => undefined) : undefined;
+        const send = async () => { try { return await post!(text, image); } catch (err) { if (image && /^X picture/.test((err as Error).message)) return await post!(text); throw err; } };
+        try { return { post: await send() }; }
         catch (err) { if (/^X said/.test((err as Error).message)) throw err; return { unsure: (err as Error).message }; } // No answer may still mean it was posted, so it isn't tried again.
       });
     }

@@ -54,3 +54,9 @@ it("sends the owner's post with its picture once, after X allows pictures", asyn
   expect((await r.db.q("select status, post_id from nygf.outbox"))[0]).toEqual({ status: "sent", post_id: "99" });
   const sent = r.calls.filter((c) => c.url.endsWith("/2/tweets")); expect(sent).toHaveLength(1); expect(JSON.parse(sent[0].body)).toEqual({ text: "Hello", media: { media_ids: ["m1"] } });
 });
+it("still announces a winner when X refuses the picture", async () => {
+  const { winnerPost } = await import("../server/x.js"); const w = await world(); const sent: (number | undefined)[] = [];
+  w.engine.e.x = { canSendPictures: async () => true, poster: async () => async (_t: string, i?: Uint8Array) => { if (i) throw new Error("X picture 400: no"); sent.push(1); return "5"; } };
+  await w.db.q("insert into nygf.drawings(event_key,moment_id,gift_lamports,reserved_lamports,opens_at,closes_at,selects_at,drand_chain,drand_round,entry_policy,rules_version,status,entry_count,winner_wallet,paid_at) select 'x-pic',0,100000000,0,$1::timestamptz - interval '1 hour',$1::timestamptz - interval '5 minutes',$1::timestamptz - interval '1 minute','c',1,'open','v','paid',3,'7e8ndhMzZDM12rBt8y3sb5QXNDYP8gUFfN4AM5WckD2N',$1::timestamptz", [new Date(w.clock.t - 60_000).toISOString()]);
+  await w.engine.announce(); await w.engine.announce(); expect(sent).toHaveLength(1); expect(winnerPost({ sol: "1", winner: "w", payout: null, entries: 1, place: null })).not.toContain("payment");
+});

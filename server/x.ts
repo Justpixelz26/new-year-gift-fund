@@ -78,7 +78,7 @@ export class XAccount {
         const form = new FormData(); form.set("media_category", "tweet_image"); form.set("media", new Blob([image as BlobPart], { type: "image/jpeg" }), "picture.jpg");
         const u = await this.http("https://api.x.com/2/media/upload", { method: "POST", signal: AbortSignal.timeout(25_000), headers: { authorization: `Bearer ${access}` }, body: form });
         const k: any = await u.json().catch(() => ({}));
-        if (!u.ok || !k.data?.id) throw new Error(`X said ${u.status}: ${String(k.detail ?? k.title ?? k.errors?.[0]?.message ?? "no picture id").slice(0, 160)}`);
+        if (!u.ok || !k.data?.id) throw new Error(`X picture ${u.status}: ${String(k.detail ?? k.title ?? k.errors?.[0]?.message ?? "no picture id").slice(0, 160)}`);
         media = { media_ids: [String(k.data.id)] };
       }
       const r = await this.http("https://api.x.com/2/tweets", { method: "POST", signal: AbortSignal.timeout(15_000), headers: { authorization: `Bearer ${access}`, "content-type": "application/json" }, body: JSON.stringify({ text, media }) });
@@ -88,8 +88,10 @@ export class XAccount {
     };
   }
 }
-/** No link in the text: X charges about thirteen times more for a post with one. */
-export function winnerPost(p: { sol: string; winner: string; entries: number; place: string | null }) {
+/** Links to the winning wallet and to the payment on Solscan, so anyone can check both. */
+export function winnerPost(p: { sol: string; winner: string; payout: string | null; entries: number; place: string | null }) {
   const from = p.entries === 1 ? "the only entry" : `${p.entries.toLocaleString("en-US")} entries`;
-  return `${p.place ? `2027 just reached ${p.place}.` : "We have a winner."}\n\n${p.sol} SOL sent to ${p.winner}\n\nPicked at random from ${from}. Payment is confirmed on Solana. $MIDNIGHT`;
+  return `${p.place ? `2027 just reached ${p.place}.` : "We have a winner."}\n\n${p.sol} SOL sent to this wallet, picked at random from ${from}:\nhttps://solscan.io/account/${p.winner}\n${p.payout ? `\nThe payment:\nhttps://solscan.io/tx/${p.payout}\n` : ""}\n$MIDNIGHT`;
 }
+/** The place's own fireworks, or a general picture for gifts after New Year's. */
+export const winnerPicture = (moment: number | null) => (moment === null ? "/post/winner.jpg" : `/post/m-${moment}.jpg`);
