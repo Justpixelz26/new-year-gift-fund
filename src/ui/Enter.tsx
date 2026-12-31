@@ -1,6 +1,6 @@
 import type { Wallet } from "@wallet-standard/base";
 import { useEffect, useRef, useState } from "react";
-import { SITE, coins, sol } from "../../shared/config";
+import { DEFAULTS, SITE, coins, sol } from "../../shared/config";
 import { api, type Fund } from "../api";
 import { MOMENTS, brief, short, viewerTime } from "../lib";
 import { listWallets, openIn, signIn, watchWallets, type Me } from "../wallet";
@@ -25,7 +25,7 @@ export function Enter({ fund, down, t }: { fund: Fund | null; down: boolean; t: 
   const refresh = async () => setMe(await api<Me>("me"));
   const join = () => run(async () => { await api("enter", { adult: true, rules: fund!.rulesVersion, turnstile: token }); setToken(""); await refresh(); });
   const leave = () => run(async () => { await api("leave", {}); setAgree(false); await refresh(); });
-  const needRobot = Boolean(fund?.turnstileSiteKey) && !token, min = coins(fund?.holderMinimum ?? "0"), auto = Boolean(me?.holds && !me.left), isIn = Boolean(me?.signedUp || auto);
+  const needRobot = Boolean(fund?.turnstileSiteKey) && !token, min = coins(fund?.holderMinimum ?? DEFAULTS.holderMinimum), auto = Boolean(me?.holds && !me.left), isIn = Boolean(me?.signedUp || auto);
   const waiting = down ? ["Sign-up isn't loading", "The server isn't answering. This page keeps trying."]
     : !fund ? ["Checking for gifts", ""]
     : fund.stage === "paused" ? ["New gifts are paused", "Gifts already drawn stay on the books and results can't change."]
