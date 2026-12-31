@@ -26,6 +26,8 @@ export interface Chain {
   balance(address: string): Promise<{ lamports: bigint; slot: number }>;
   feeRoute(mint: string, treasury: string): Promise<FeeRoute>;
   pendingFees(mint: string): Promise<bigint>;
+  /** What the whole supply is worth at the current price, in lamports. Null when it can't be read. */
+  marketCap(mint: string): Promise<bigint | null>;
   holdings(mint: string, wallets: string[]): Promise<Map<string, bigint>>;
   holders(mint: string): Promise<Map<string, bigint> | null>;
   isWallet(address: string): boolean;
@@ -86,6 +88,18 @@ export class SolanaChain implements Chain {
     const conf = pump.PUMP_SDK.decodeSharingConfig(info);
     const treasuryBps = conf.shareholders.filter((s) => String(s.address) === treasury).reduce((n, s) => n + s.shareBps, 0);
     return { ...base, ok: treasuryBps === 10_000, treasuryBps, locked: Boolean(conf.adminRevoked), reason: treasuryBps === 10_000 ? undefined : "The gift fund does not receive 100% of creator fees" };
+  }
+
+  async marketCap(mint: string) {
+    const m = new PublicKey(mint), curve = await new pump.OnlinePumpSdk(this.c).fetchBondingCurve(m);
+    const supply = BigInt((await this.c.getTokenSupply(m, "confirmed")).value.amount);
+    if (!curve.complete) { const q = toBig(curve.virtualQuoteReserves), t = toBig(curve.virtualTokenReserves); return t > 0n && q > 0n ? (supply * q) / t : null; }
+    const at = await this.c.getAccountInfo(pump.canonicalPumpPoolPdaWithQuote(m, NATIVE_MINT), "confirmed");
+    if (!at) return null; // Between leaving the curve and its pool opening.
+    const pool = swap.PUMP_AMM_SDK.decodePool(at) as unknown as { poolBaseTokenAccount: PublicKey; poolQuoteTokenAccount: PublicKey; virtualQuoteReserves?: { toString(): string } };
+    const [b, q] = await Promise.all([this.c.getTokenAccountBalance(pool.poolBaseTokenAccount, "confirmed"), this.c.getTokenAccountBalance(pool.poolQuoteTokenAccount, "confirmed")]);
+    const base = BigInt(b.value.amount), quote = BigInt(q.value.amount) + toBig(pool.virtualQuoteReserves);
+    return base > 0n && quote > 0n ? (supply * quote) / base : null;
   }
 
   async pendingFees(mint: string) {

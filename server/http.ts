@@ -76,7 +76,7 @@ export function createApp(h: HttpEnv) {
   const LIST = "select d.* from nygf.drawings d";
 
   /** People can sign up before the coin launches. It only needs the rules, a sponsor and the robot check. */
-  const signupOpen = (s: Settings) => Boolean(s.counselApproved && s.sponsorName && s.sponsorContact && !s.paused && (engine.e.robotCheck || s.entryPolicy === "holders"));
+  const signupOpen = (s: Settings) => Boolean(s.counselApproved && s.sponsorName && s.sponsorContact && !s.paused && !s.stopped && (engine.e.robotCheck || s.entryPolicy === "holders"));
 
   const xReturn = `${h.origin ?? SITE.url}/api/x/callback`;
   const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -100,11 +100,12 @@ export function createApp(h: HttpEnv) {
     const free = t ? BigInt(String(t.confirmed_lamports)) - s.feeReserve - RENT_MINIMUM - reserved : 0n;
     const spendable = free > 0n ? free : 0n;
     return {
-      now: now(), live: blockers.length === 0, stage: !s.mint || !s.treasury ? "token" : s.paused ? "paused" : blockers.length ? "setup" : "live", mint: s.mint, treasury: s.treasury, paused: s.paused, policy: s.entryPolicy, rulesVersion: RULES_VERSION,
+      now: now(), live: blockers.length === 0, stage: !s.mint || !s.treasury ? "token" : s.paused ? "paused" : s.stopped ? "ended" : blockers.length ? "setup" : "live", mint: s.mint, treasury: s.treasury, paused: s.paused, policy: s.entryPolicy, rulesVersion: RULES_VERSION,
       sponsor: s.sponsorName ? { name: s.sponsorName, contact: s.sponsorContact } : null, turnstileSiteKey: h.turnstileSiteKey,
       // Yes or no only, so the setup can be checked from outside without showing anything private.
       checks: { signerMatches: Boolean(s.treasury && engine.e.signerAddress === s.treasury), robotCheck: engine.e.robotCheck, helius: Boolean(engine.e.helius), xKeys: Boolean(h.x), xPosts: h.x ? await h.x.connected() : false, livePayouts: engine.e.livePayouts },
       ca: s.mint ?? (await loadSettings(db)).mint, signup: signupOpen(s), signups, holdersEntered: s.mint ? held?.entered ?? null : null, holderMinimum: s.holderMinimum,
+      stopBelowUsd: s.stopBelowUsd, marketCap: s.mint ? await engine.get("market_cap") : null,
       plan: s.plan.slice(given), given, tiers: s.tiers, feeReserve: s.feeReserve, windowMinutes: s.windowMinutes, midnightOpenMinutes: s.midnightOpenMinutes, midnightCloseMinutes: s.midnightCloseMinutes, selectDelayMinutes: s.selectDelayMinutes,
       feeRoute: route ? { ok: route.ok, locked: route.locked, reason: route.reason ?? null } : null,
       treasuryState: t ? {

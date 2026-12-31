@@ -3,6 +3,8 @@ import type { Db } from "./db.js";
 
 export type Settings = {
   mint: string | null; treasury: string | null; paused: boolean;
+  /** Below this market cap in dollars, no new gifts open. `stopped` is set once it happens and stays until the owner clears it. */
+  stopBelowUsd: number | null; stopped: boolean;
   sponsorName: string | null; sponsorContact: string | null; counselApproved: boolean;
   entryPolicy: EntryPolicy; tiers: Tier[]; plan: bigint[]; feeReserve: bigint; collectThreshold: bigint; holderMinimum: bigint;
   windowMinutes: number; midnightOpenMinutes: number; midnightCloseMinutes: number; midnightLatestOpenMinutes: number; selectDelayMinutes: number;
@@ -16,7 +18,9 @@ const bool = (v: unknown) => { if (typeof v !== "boolean") throw new Error("Must
 
 /** What the owner may change, and the limits on each. Changes only ever reach drawings that aren't announced yet. */
 export const FIELDS: Record<keyof Settings, (v: any) => unknown> = {
-  mint: address, treasury: address, paused: bool, sponsorName: text, sponsorContact: text, counselApproved: bool,
+  mint: address, treasury: address, paused: bool, stopped: bool,
+  stopBelowUsd: (v) => { if (v === null) return null; if (!Number.isInteger(v) || (v as number) < 1 || (v as number) > 100_000_000) throw new Error("Must be whole dollars"); return v as number; },
+  sponsorName: text, sponsorContact: text, counselApproved: bool,
   entryPolicy: (v) => { if (v !== "holders" && v !== "open") throw new Error("Unknown entry rule"); return v; },
   tiers: (v) => {
     if (!Array.isArray(v) || !v.length || v.length > 10) throw new Error("1 to 10 tiers");
@@ -35,7 +39,7 @@ export const FIELDS: Record<keyof Settings, (v: any) => unknown> = {
   midnightLatestOpenMinutes: minutes(8, 1440), selectDelayMinutes: minutes(3, 60),
 };
 export const DEFAULT_SETTINGS: Settings = {
-  mint: null, treasury: null, paused: false, sponsorName: null, sponsorContact: null, counselApproved: false,
+  mint: null, treasury: null, paused: false, stopBelowUsd: null, stopped: false, sponsorName: null, sponsorContact: null, counselApproved: false,
   entryPolicy: DEFAULTS.entryPolicy, tiers: DEFAULT_TIERS, plan: [], feeReserve: DEFAULT_FEE_RESERVE, collectThreshold: DEFAULTS.collectThreshold, holderMinimum: DEFAULTS.holderMinimum,
   windowMinutes: DEFAULTS.windowMinutes, midnightOpenMinutes: DEFAULTS.midnightOpenMinutes, midnightCloseMinutes: DEFAULTS.midnightCloseMinutes,
   midnightLatestOpenMinutes: DEFAULTS.midnightLatestOpenMinutes, selectDelayMinutes: DEFAULTS.selectDelayMinutes,

@@ -50,6 +50,7 @@ export class Engine {
     if (s.entryPolicy === "open" && !this.e.robotCheck) out.push("The robot check isn't set up, so one person could enter thousands of times");
     if (!this.e.livePayouts) out.push("Live payouts are switched off");
     if (s.paused) out.push("New gifts are paused");
+    if (s.stopped) out.push("The coin fell below its minimum market cap");
     return out;
   }
 
@@ -93,6 +94,7 @@ export class Engine {
       if (s.mint) await this.job("collect", `collect:${five}`, () => this.collect(s));
       await this.job("reconcile", `reconcile:${five}`, () => this.reconcile(s));
       await this.job("treasury", `treasury:${five}`, () => this.snapshot(s));
+      if (s.mint && s.stopBelowUsd && !s.stopped) await this.job("cap", `cap:${min}`, () => this.watchCap(s));
       await this.job("open", `open:${min}`, () => this.open(s));
     }
     if (s.mint) await this.job("holders", `holders:${five}`, () => this.updateHolders(s));
@@ -198,6 +200,16 @@ export class Engine {
     await this.db.q(
       `insert into nygf.treasury_tx(signature,direction,lamports,fee_lamports,counterparty,type,slot,block_time,status,drawing_id) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) on conflict (signature) do nothing`,
       [t.signature, moved === 0n ? "none" : gross > 0n ? "in" : "out", moved, fee, t.counterparty, type, t.slot, t.blockTime ? iso(t.blockTime * 1000) : null, t.failed ? "failed" : "finalized", gift?.drawing_id ?? null]);
+  }
+
+  /** Stops new gifts for good once the coin is under the owner's minimum on two checks in a row, so one bad reading can't do it. Announced gifts still get paid. */
+  async watchCap(s: Settings) {
+    const cap = await this.e.chain.marketCap(s.mint!), price = await this.get<{ micros: string }>("price");
+    if (cap === null || !price) return "no reading";
+    const usd = Number((cap * BigInt(price.micros)) / 1_000_000_000n / 1_000_000n), low = usd < s.stopBelowUsd!, before = await this.get<{ low: boolean; at: string }>("market_cap");
+    await this.put("market_cap", { usd, low, at: iso(this.e.now()) });
+    if (low && before?.low && this.e.now() - +new Date(before.at) < 5 * 60_000) { await this.put("stopped", true); s.stopped = true; console.warn("gifts stopped at market cap", usd); }
+    return { usd };
   }
 
   /** Gifts announced so far, leaving out cancelled ones. */

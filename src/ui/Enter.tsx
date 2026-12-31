@@ -29,6 +29,7 @@ export function Enter({ fund, down, t }: { fund: Fund | null; down: boolean; t: 
   const waiting = down ? ["Sign-up isn't loading", "The server isn't answering. This page keeps trying."]
     : !fund ? ["Checking for gifts", ""]
     : fund.stage === "paused" ? ["New gifts are paused", "Gifts already drawn stay on the books and results can't change."]
+    : fund.stage === "ended" ? ["The gifts have ended", `The coin's market cap fell below $${(fund.stopBelowUsd ?? 0).toLocaleString("en-US")}, so no new gifts will open. Any gift already announced is still drawn and paid.`]
     : fund.signup ? ["Sign up once, in for every gift", fund.stage === "live" ? "No gift is open this minute. The next one opens by itself once the fund can cover it, and you'll already be in." : "You can sign up now. Gifts start once the coin is live and at least 0.1 SOL is ready to give."]
     : ["Sign-up isn't open yet", "The official rules are being finalised. No gift is announced until then."];
   return (

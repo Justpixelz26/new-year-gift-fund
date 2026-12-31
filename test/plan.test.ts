@@ -13,3 +13,12 @@ it("opens and pays them in that order from the first midnight", async () => {
   await w.db.q("insert into nygf.signups(wallet,registered_at,consent) values ($1,$2,'{}')", [w.wallets[0], new Date(w.clock.t).toISOString()]);
   await w.run(4 * 60); const d = await w.drawings(); expect(d.slice(0, 5).map((x) => BigInt(x.gift_lamports))).toEqual(P); expect(d[0].status).toBe("paid");
 });
+it("stops new gifts for good below the minimum market cap, but pays the ones already announced", async () => {
+  const w = await world(); w.clock.t = midnights.moments[0].at * 1000 - 45 * 60_000; w.chain.bal = 10n * SOL; await w.set("stopBelowUsd", 6000); await w.set("tiers", [{ from: "500000000", gift: "500000000" }]);
+  await w.db.q("insert into nygf.signups(wallet,registered_at,consent) values ($1,$2,'{}')", [w.wallets[0], new Date(w.clock.t - 60_000).toISOString()]);
+  await w.run(3); const had = (await w.drawings()).length; expect(had).toBe(2);
+  w.chain.cap = 39n * SOL; await w.run(1); w.chain.cap = 1000n * SOL; await w.run(2); expect((await w.engine.current()).stopped).toBe(false); // $5,850 for one minute only
+  w.chain.cap = null; await w.run(3); expect((await w.engine.current()).stopped).toBe(false);
+  w.chain.cap = 39n * SOL; await w.run(2); expect((await w.engine.current()).stopped).toBe(true);
+  w.chain.cap = 9000n * SOL; await w.run(180); const d = await w.drawings(); expect(d.every((x) => x.status === "paid" && BigInt(x.gift_lamports) === SOL / 2n)).toBe(true); expect(d).toHaveLength(had);
+});

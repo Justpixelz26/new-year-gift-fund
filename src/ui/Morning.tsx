@@ -16,7 +16,7 @@ export function Morning({ fund }: { fund: Fund | null }) {
           <h2>What happens to the money</h2>
           <div className="steps">
             <div><h3>Collecting</h3><p>Trades pay a creator fee. It builds up in Pump.fun's vaults, before and after the coin graduates, and a scheduled job moves it to the gift fund wallet every few minutes once there's enough to be worth the network cost.</p></div>
-            <div><h3>Sizing</h3><p>The first five gifts are planned at 0.5, 0.5, 1, 1 and 2 SOL. After those, or if the fund can't cover one, the gift depends on what's free to spend when it opens. Announced gifts, uncollected fees and the {reserve} SOL kept for network costs don't count. Once announced, a gift's size never changes.</p></div>
+            <div><h3>Sizing</h3><p>Every new gift is {sol(fund?.tiers[0]?.gift ?? "500000000")} SOL, and one only opens when the fund has that much free to spend. Announced gifts, uncollected fees and the {reserve} SOL kept for network costs don't count. Once announced, a gift's size never changes.</p></div>
             <div><h3>Drawing</h3><p>When entry closes, the list of wallets is locked and its fingerprint is published. Minutes later, drand releases a random number that nobody could know in advance. A fixed formula turns it into one entry, with the same odds for each.</p></div>
             <div><h3>Paying</h3><p>The SOL is sent to the winning wallet automatically. A gift only shows as paid once Solana has finalised the payment and the amount and wallet have been checked.</p></div>
           </div>
@@ -46,10 +46,11 @@ export function Morning({ fund }: { fund: Fund | null }) {
             <p><strong>How to enter.</strong> {holders ? "Connect a Solana wallet, sign the free message and accept these rules once." : `There are two ways, and both give one entry in each gift. Free: connect a Solana wallet, sign the free message and accept these rules once. Automatic: hold ${min} or more in your wallet when a gift's entry closes.`} A sign-up counts for every gift whose entry closes after it, until you take your wallet out. One entry per person for each gift. If you hold the coin and aren't allowed to take part, or don't want to, take your wallet out on this page. If the holder list can't be read right at closing, the last one saved in the 20 minutes before is used.</p>
             <p><strong>Gifts.</strong> SOL, in the size shown when the gift opens. No substitutes. The dollar value shown is an estimate at the time. Odds depend on the number of eligible entries.</p>
             <p><strong>Selection.</strong> By the public formula and the drand round named when the gift opens. The result is final and can't be redrawn. Winners don't need to be present. The winning wallet is shown on this page right after the draw, and the full list of winners stays under Results.</p>
-            <p><strong>If a draw can't happen.</strong> A gift is cancelled, and its SOL returns to the fund, only if nobody eligible entered or the entry list couldn't be published before the randomness. If randomness or Solana is late, the draw or payment waits and then continues.</p>
+            {fund?.stopBelowUsd && <p><strong>When gifts stop.</strong> If the coin's market cap falls below ${fund.stopBelowUsd.toLocaleString("en-US")}, no new gifts open. A gift that was already announced is still drawn and paid.</p>}
+              <p><strong>If a draw can't happen.</strong> A gift is cancelled, and its SOL returns to the fund, only if nobody eligible entered or the entry list couldn't be published before the randomness. If randomness or Solana is late, the draw or payment waits and then continues.</p>
             <p><strong>Payment.</strong> Sent to the winning wallet, normally within minutes. The winner covers any tax they owe.</p>
             <p><strong>Privacy.</strong> Wallet addresses of entrants are published so anyone can check the draw. If you sign up, we keep a record of your consent and country, and don't publish it. If you win, your wallet address and the gift amount are shown on this site and on the livestream.</p>
-            <p><strong>Changes.</strong> New rules only apply to gifts opened after them. This is version {fund?.rulesVersion ?? "2026-12-31"}.</p>
+            <p><strong>Changes.</strong> New rules only apply to gifts opened after them. This is version {fund?.rulesVersion ?? "2026-12-31.2"}.</p>
           </div>
 
           <h2>Addresses</h2>

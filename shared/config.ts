@@ -24,7 +24,7 @@ export const MAX_PAYOUT = 2n * SOL;
 export const DEFAULT_FEE_RESERVE = 20_000_000n;
 export const RENT_MINIMUM = 890_880n;
 
-export const RULES_VERSION = "2026-12-31";
+export const RULES_VERSION = "2026-12-31.2";
 
 export type EntryPolicy = "holders" | "open";
 

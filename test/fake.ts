@@ -39,6 +39,8 @@ export class FakeChain implements Chain {
   async exists() { return this.launched; }
   async holdings(_: string, w: string[]) { this.up(); return new Map(w.map((x) => [x, this.held.get(x) ?? 0n])); }
   holdersDown = false;
+  cap: bigint | null = 1_000_000_000_000n;
+  async marketCap() { return this.cap; }
   async holders() { if (this.holdersDown) return null; return new Map([...this.held].filter(([, n]) => n > 0n)); }
   pools = new Set<string>();
   isWallet(a: string) { return !this.pools.has(a); }
