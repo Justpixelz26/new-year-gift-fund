@@ -8,7 +8,7 @@ export default function Archive() {
   useEffect(() => { document.title = `Celebration archive, ${SITE.name}`; api<Row[]>("archive").then(setRows).catch(() => setDown(true)); }, []);
   return (
     <main className="keep">
-      <a className="name" href="/">{SITE.name}</a>
+      <a className="name" href="/"><img src="/logo.png" alt="" width="950" height="356" />{SITE.name}</a>
       <h1>The night 2027 arrived</h1>
       <p className="lede">All 37 midnights, in the order they happened and the gift each one gave. The fireworks replay exactly as they were drawn.</p>
       {down && <p className="warn">Gifts aren't loading right now. The replays still work.</p>}

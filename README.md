@@ -1,4 +1,4 @@
-# New Year Gift Fund (working title)
+# Midnight ($MIDNIGHT)
 
 A live 3D Earth that follows midnight into 2027, with fireworks at all 37 midnights, and a gift fund that pays SOL to randomly drawn entrants from Pump.fun creator fees. Entry is free and open to everyone.
 

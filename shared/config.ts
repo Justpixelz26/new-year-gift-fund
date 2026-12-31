@@ -1,7 +1,7 @@
 /** Everything about the project that isn't a secret. Name, token and wallets are blank until the owner supplies them. */
 export const SITE = {
-  name: "New Year Gift Fund", // working title until the final name arrives
-  ticker: "",
+  name: "Midnight",
+  ticker: "MIDNIGHT",
   x: "",
 };
 

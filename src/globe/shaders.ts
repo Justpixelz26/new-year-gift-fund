@@ -49,11 +49,11 @@ void main(){
   // The site marks the next region and the one you point at. The broadcast leaves the planet bare.
   if(uGuides>.5){
     float land=1.-water;
-    c+=vec3(1.,.70,.32)*(.010*isNext*uNextGlow+.018*isHover+.012*isBurst)*(.1+.9*land);
+    c+=vec3(.30,.80,1.)*(.010*isNext*uNextGlow+.018*isHover+.012*isBurst)*(.1+.9*land);
     float wx=clamp(fwidth(vUv.x)*.7,.00006,.0009), wy=clamp(fwidth(vUv.y)*.7,.0001,.0009), b=0.;
     b=max(b,step(.5,abs(zone(vUv+vec2(wx,0.))-z))); b=max(b,step(.5,abs(zone(vUv-vec2(wx,0.))-z)));
     b=max(b,step(.5,abs(zone(vUv+vec2(0.,wy))-z))); b=max(b,step(.5,abs(zone(vUv-vec2(0.,wy))-z)));
-    c+=b*vec3(1.,.74,.40)*(.17*isNext*uNextGlow+.2*isBurst+.24*isHover)*land;
+    c+=b*vec3(.34,.86,1.)*(.17*isNext*uNextGlow+.2*isBurst+.24*isHover)*land;
   }
   // light thrown down by the fireworks
   for(int i=0;i<${FLASHES};i++){ float d=distance(vW,uFlash[i].xyz); float f=uFlash[i].w*exp(-d*d*90.); c+=uFlashCol[i]*f*(.012+ground*.35*(1.-water)+cloud*.30); }
@@ -123,6 +123,6 @@ void main(){ vOn=step(aM+.5,uPassed); vNext=1.-step(.5,abs(aM-uNext)); vec4 mv=m
  gl_PointSize=clamp((.0105+.006*vNext)*uPx/-mv.z,2.5,9.); }`;
 export const dotFrag = /* glsl */ `
 precision highp float; varying float vOn; varying float vNext;
-void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.62,d); if(a<.02) discard; vec3 c=mix(vec3(.72,.82,1.),vec3(1.,.80,.45),max(vOn,vNext)); gl_FragColor=vec4(c,a*(.55+.45*max(vOn,vNext)));
+void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.62,d); if(a<.02) discard; vec3 c=mix(vec3(.72,.82,1.),vec3(.34,.86,1.),max(vOn,vNext)); gl_FragColor=vec4(c,a*(.55+.45*max(vOn,vNext)));
 #include <colorspace_fragment>
 }`;

@@ -60,8 +60,8 @@ export function Morning({ fund }: { fund: Fund | null }) {
             <li><span>drand {DRAND.name}</span><a href={`https://api.drand.sh/${DRAND.chain}/info`} target="_blank" rel="noreferrer">{DRAND.chain}</a></li>
           </ul>
           <footer>
-            <p>{SITE.name}</p>
-            <p>Earth maps by <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a> (CC BY 4.0). Time zones from IANA {VERSION.tzdata} and <a href="https://github.com/evansiroky/timezone-boundary-builder" target="_blank" rel="noreferrer">timezone-boundary-builder</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> (ODbL).</p>
+            <p>{SITE.name} (${SITE.ticker}) is a memecoin on Solana. It isn't connected to the Midnight Network or its NIGHT token.</p>
+            <p>Earth maps from NASA and <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a> (CC BY 4.0). Time zones from IANA {VERSION.tzdata} and <a href="https://github.com/evansiroky/timezone-boundary-builder" target="_blank" rel="noreferrer">timezone-boundary-builder</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> (ODbL).</p>
           </footer>
         </div>
       </div>

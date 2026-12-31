@@ -26,7 +26,7 @@ export function Enter({ fund, down, t }: { fund: Fund | null; down: boolean; t: 
   const holders = fund?.policy === "holders", needRobot = Boolean(fund?.turnstileSiteKey) && !token;
   const waiting = down ? ["Entry isn't loading", "The server isn't answering. This page keeps trying."]
     : !fund ? ["Checking for open gifts", ""]
-    : fund.stage === "token" ? ["Entry opens after the coin launches", "The first gift opens once trading fees reach 0.1 SOL."]
+    : fund.stage === "token" ? ["Entry opens after the coin launches", "The first gift opens once the coin is live and at least 0.1 SOL is ready to give."]
     : fund.stage === "setup" ? ["Entry isn't open yet", "The official rules are being finalised. No gift is announced until then."]
     : fund.stage === "paused" ? ["New gifts are paused", "Gifts already drawn stay on the books and results can't change."]
     : ["No gift is open right now", "The next one opens by itself once the fund can cover it."];

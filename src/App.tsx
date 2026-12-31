@@ -85,7 +85,7 @@ export default function App() {
       <div id="pin" aria-hidden="true"><i />{!show && <span>{pinned.lead}</span>}</div>
 
       <header className="bar">
-        <a className="name" href="#now" onClick={(e) => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); }}>{SITE.name}</a>
+        <a className="name" href="#now" onClick={(e) => { e.preventDefault(); scrollTo({ top: 0, behavior: "smooth" }); }}><img src="/logo.png" alt="" width="950" height="356" />{SITE.name}</a>
         <nav aria-label="Main">
           <a href="#midnights">Midnights</a><a href="#fund">Gift fund</a><a href="#results">Results</a><a href="#rules">Rules</a><a href="/archive">Archive</a>
         </nav>

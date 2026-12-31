@@ -74,7 +74,7 @@ export default function Live() {
   return (
     <div className="air" data-phase={phase} data-scene={phase === "scenes" ? scene : phase}>
       <Clip src={src} pin={pin} hour={hour} hold={phase === "close"} />
-      <header><b>{SITE.name}</b>{fund?.mint && <code>{fund.mint}</code>}</header>
+      <header><b><img src="/logo.png" alt="" />{SITE.name}</b>{fund?.mint && <code>{fund.mint}</code>}</header>
 
       {phase === "close" && d && <section key="close"><p className="over">2027 reaches {next!.lead} in</p><strong className={d.total <= 10 ? "secs ten" : "secs"} key={d.total <= 10 ? d.total : "x"}>{d.total}</strong></section>}
 

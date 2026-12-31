@@ -37,7 +37,7 @@ export class Globe {
   constructor(private canvas: HTMLCanvasElement, film?: { tex: string }) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.toneMapping = THREE.NoToneMapping;
-    this.renderer.setClearColor("#02040b");
+    this.renderer.setClearColor("#000000");
     const phone = innerWidth < 860;
     // Phones draw at their full sharpness. Under strain it can drop a step, but never to where the Earth looks soft.
     this.ratio = Math.min(devicePixelRatio, phone ? 3 : 2); this.floor = Math.min(this.ratio, phone ? 2 : 1.5);
