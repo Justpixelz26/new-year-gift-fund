@@ -27,7 +27,7 @@ export interface Chain {
   feeRoute(mint: string, treasury: string): Promise<FeeRoute>;
   pendingFees(mint: string): Promise<bigint>;
   holdings(mint: string, wallets: string[]): Promise<Map<string, bigint>>;
-  countHolders(mint: string): Promise<number | null>;
+  holders(mint: string): Promise<Map<string, bigint> | null>;
   isWallet(address: string): boolean;
   signPayout(p: { to: string; lamports: bigint; memo: string }): Promise<SignedTx>;
   signMemo(memo: string): Promise<SignedTx>;
@@ -112,22 +112,22 @@ export class SolanaChain implements Chain {
     return out;
   }
 
-  /** Counts wallets with a balance through Helius' token index. Returns null on RPCs without it. */
-  async countHolders(mint: string) {
-    const owners = new Set<string>();
+  /** Every wallet with a balance and how much it holds, through Helius' token index. Returns null on RPCs without it. */
+  async holders(mint: string) {
+    const owners = new Map<string, bigint>();
     let cursor: string | undefined;
-    for (let page = 0; page < 40; page++) {
+    for (let page = 0; page < 100; page++) {
       const r = await fetch(this.c.rpcEndpoint, {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getTokenAccounts", params: { mint, limit: 1000, cursor, options: { showZeroBalance: false } } }),
       });
       const j = (await r.json()) as { result?: { token_accounts: { owner: string; amount: number }[]; cursor?: string } };
       if (!j.result) return null;
-      for (const a of j.result.token_accounts) if (a.amount > 0) owners.add(a.owner);
+      for (const a of j.result.token_accounts) if (a.amount > 0) owners.set(a.owner, (owners.get(a.owner) ?? 0n) + BigInt(a.amount));
       cursor = j.result.cursor;
-      if (!cursor || j.result.token_accounts.length < 1000) return owners.size;
+      if (!cursor || j.result.token_accounts.length < 1000) return owners;
     }
-    return null; // More than 40,000 accounts: better no number than a wrong one.
+    return null; // More than 100,000 accounts: better no list than half of one.
   }
 
   private async sign(ixs: TransactionInstruction[], units: number): Promise<SignedTx> {

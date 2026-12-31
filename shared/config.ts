@@ -23,15 +23,17 @@ export const MAX_PAYOUT = 2n * SOL;
 export const DEFAULT_FEE_RESERVE = 20_000_000n;
 export const RENT_MINIMUM = 890_880n;
 
-export const RULES_VERSION = "2026-12-30";
+export const RULES_VERSION = "2026-12-31";
 
 export type EntryPolicy = "holders" | "open";
 
 export const DEFAULTS = {
   /** Free for everyone, same odds. Requiring the coin for a random prize risks being an illegal lottery. */
   entryPolicy: "open" as EntryPolicy,
-  /** Most entries one internet connection can make for one gift. Households and phone networks share connections. */
-  entriesPerConnection: 5,
+  /** Most wallets one internet connection can sign up. A sign-up covers every gift, and households and phone networks share connections. */
+  signupsPerConnection: 10,
+  /** Coins a wallet needs to be entered without signing up, in the coin's smallest unit (6 decimals). Stops one person spreading dust over thousands of wallets. */
+  holderMinimum: 100_000_000_000n,
   /** Minutes entry stays open after New Year's */
   windowMinutes: 60,
   /** Minutes before a midnight that its drawing opens, and closes */
@@ -63,6 +65,9 @@ export function sol(lamports: bigint | string | number, maxDecimals = 9): string
   const frac = (v % SOL).toString().padStart(9, "0").slice(0, maxDecimals).replace(/0+$/, "");
   return `${neg ? "-" : ""}${(v / SOL).toLocaleString("en-US")}${frac ? "." + frac : ""}`;
 }
+
+/** Whole coins from the smallest unit. */
+export const coins = (v: bigint | string) => (BigInt(v) / 1_000_000n).toLocaleString("en-US");
 
 /** USD text from lamports and a price in millionths of a dollar. */
 export function usd(lamports: bigint | string, priceMicros: bigint | string): string {

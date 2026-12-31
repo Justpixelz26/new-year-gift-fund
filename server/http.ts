@@ -6,7 +6,7 @@ import { ALGORITHM, DRAND } from "../shared/draw.js";
 import midnights from "../src/data/midnights.json" with { type: "json" };
 import type { Engine } from "./engine.js";
 import type { Row } from "./db.js";
-import { jsonSafe, loadSettings, saveSetting } from "./settings.js";
+import { jsonSafe, loadSettings, saveSetting, type Settings } from "./settings.js";
 
 export type HttpEnv = { engine: Engine; origin: string | null; cronSecret: string | null; adminWallets: string[]; turnstileSecret: string | null; turnstileSiteKey: string | null };
 class Stop extends Error { constructor(readonly status: number, message: string) { super(message); } }
@@ -68,11 +68,14 @@ export function createApp(h: HttpEnv) {
 
   const publicDrawing = (d: Row) => ({
     id: Number(d.id), status: d.status, voidReason: d.void_reason, moment: d.moment_id, gift: String(d.gift_lamports), policy: d.entry_policy, rules: d.rules_version,
-    opensAt: d.opens_at, closesAt: d.closes_at, selectsAt: d.selects_at, round: Number(d.drand_round), entries: d.entry_count ?? (d.live_entries === undefined ? null : Number(d.live_entries)),
+    opensAt: d.opens_at, closesAt: d.closes_at, selectsAt: d.selects_at, round: Number(d.drand_round), entries: d.entry_count ?? null,
     commitment: d.commitment, committedAt: d.committed_at, memo: d.memo_signature, winner: d.winner_wallet, winnerIndex: d.winner_index, drawnAt: d.drawn_at,
     payout: d.payout_signature, paidAt: d.paid_at,
   });
-  const LIST = "select d.*, (select count(*) from nygf.entries e where e.drawing_id=d.id) as live_entries from nygf.drawings d";
+  const LIST = "select d.* from nygf.drawings d";
+
+  /** People can sign up before the coin launches. It only needs the rules, a sponsor and the robot check. */
+  const signupOpen = (s: Settings) => Boolean(s.counselApproved && s.sponsorName && s.sponsorContact && !s.paused && (engine.e.robotCheck || s.entryPolicy === "holders"));
 
   async function state() {
     const s = await engine.current();
@@ -87,7 +90,7 @@ export function createApp(h: HttpEnv) {
       engine.get<any>("fee_route"),
     ]);
     const paid = (await db.q("select count(*)::int as n, coalesce(sum(gift_lamports),0)::text as total from nygf.drawings where status='paid'"))[0];
-    const t = snap[0];
+    const t = snap[0], signups = (await db.q("select count(*)::int as n from nygf.signups where left_at is null"))[0].n, held = await engine.get<{ entered?: number }>("holders");
     const reserved = await engine.reserved();
     const free = t ? BigInt(String(t.confirmed_lamports)) - s.feeReserve - RENT_MINIMUM - reserved : 0n;
     const spendable = free > 0n ? free : 0n;
@@ -96,6 +99,7 @@ export function createApp(h: HttpEnv) {
       sponsor: s.sponsorName ? { name: s.sponsorName, contact: s.sponsorContact } : null, turnstileSiteKey: h.turnstileSiteKey,
       // Yes or no only, so the setup can be checked from outside without showing anything private.
       checks: { signerMatches: Boolean(s.treasury && engine.e.signerAddress === s.treasury), robotCheck: engine.e.robotCheck, helius: Boolean(engine.e.helius), xPosts: Boolean(engine.e.postToX), livePayouts: engine.e.livePayouts },
+      signup: signupOpen(s), signups, holdersEntered: s.mint ? held?.entered ?? null : null, holderMinimum: s.holderMinimum,
       tiers: s.tiers, feeReserve: s.feeReserve, windowMinutes: s.windowMinutes, midnightOpenMinutes: s.midnightOpenMinutes, midnightCloseMinutes: s.midnightCloseMinutes, selectDelayMinutes: s.selectDelayMinutes,
       feeRoute: route ? { ok: route.ok, locked: route.locked, reason: route.reason ?? null } : null,
       treasuryState: t ? {
@@ -163,8 +167,14 @@ export function createApp(h: HttpEnv) {
     "GET me": async (req) => {
       const s = await session(req);
       if (!s) return reply({ wallet: null });
-      const mine = await db.q("select e.drawing_id::int as drawing, e.public_id, e.registered_at, d.status, d.winner_wallet = e.wallet as won, d.entry_list is null or e.wallet = any(d.entry_list) as counted from nygf.entries e join nygf.drawings d on d.id=e.drawing_id where e.wallet=$1 order by e.id desc limit 40", [s.wallet]);
-      return reply({ wallet: s.wallet, admin: h.adminWallets.includes(s.wallet), entries: mine });
+      const [row, wins, st] = await Promise.all([
+        db.q("select registered_at, left_at from nygf.signups where wallet=$1", [s.wallet]),
+        db.q("select id::int as drawing, gift_lamports::text as gift, status from nygf.drawings where winner_wallet=$1 order by id desc limit 40", [s.wallet]),
+        engine.current(),
+      ]);
+      let holds = false;
+      if (st.mint) try { holds = ((await chain.holdings(st.mint, [s.wallet])).get(s.wallet) ?? 0n) >= st.holderMinimum; } catch { /* Shown as not holding until Solana answers. */ }
+      return reply({ wallet: s.wallet, admin: h.adminWallets.includes(s.wallet), signedUp: Boolean(row[0] && !row[0].left_at), left: Boolean(row[0]?.left_at), holds, wins });
     },
     "POST enter": async (req) => {
       const s = await session(req);
@@ -175,21 +185,25 @@ export function createApp(h: HttpEnv) {
       if (place && (BLOCKED_COUNTRIES.includes(place) || BLOCKED_REGIONS.includes(`${place}-${req.headers.get("x-vercel-ip-country-region")}`))) throw new Stop(403, "Entry isn't available in your location.");
       if (b.adult !== true || b.rules !== RULES_VERSION) throw new Stop(400, "Accept the official rules to enter.");
       await robot(b.turnstile);
-      const st = await loadSettings(db);
-      const d = (await db.q("select id, status, closes_at, entry_policy from nygf.drawings where id=$1", [Number(b.drawing) || 0]))[0];
-      if (!d) throw new Stop(404, "That drawing doesn't exist.");
-      if (d.status !== "open" || now() >= +new Date(d.closes_at)) throw new Stop(409, "Entry for this gift has closed.");
-      if (d.entry_policy === "holders") {
-        const held = (await chain.holdings(st.mint!, [s.wallet])).get(s.wallet) ?? 0n;
-        if (held <= 0n) throw new Stop(403, "This wallet doesn't hold the coin right now, so it can't enter.");
-      }
-      const before = (await db.q("select public_id from nygf.entries where drawing_id=$1 and wallet=$2", [d.id, s.wallet]))[0];
-      if (before) return reply({ entry: before.public_id, already: true });
-      try { await limit(`gift:${d.id}:${ip(req)}`, DEFAULTS.entriesPerConnection, 14 * 86400); } catch { throw new Stop(429, "This connection has reached its entry limit for this gift."); }
-      const publicId = sha(`${d.id}:${s.wallet}`).slice(0, 10);
-      const r = await db.q("insert into nygf.entries(drawing_id,public_id,wallet,authenticated_at,registered_at,consent) values ($1,$2,$3,$4,$5,$6::text::jsonb) on conflict (drawing_id,wallet) do nothing returning registered_at",
-        [d.id, publicId, s.wallet, s.authenticated_at, iso(now()), JSON.stringify({ rules: RULES_VERSION, adult: true, country: place })]);
-      return reply({ entry: publicId, already: r.length === 0 });
+      const st = await engine.current();
+      if (!signupOpen(st)) throw new Stop(409, "Sign-up isn't open right now.");
+      if (h.adminWallets.includes(s.wallet) || s.wallet === st.treasury) throw new Stop(403, "The project's own wallets can't take part.");
+      if (st.entryPolicy === "holders" && (!st.mint || ((await chain.holdings(st.mint, [s.wallet])).get(s.wallet) ?? 0n) <= 0n)) throw new Stop(403, "This wallet doesn't hold the coin right now, so it can't enter.");
+      const before = (await db.q("select left_at from nygf.signups where wallet=$1", [s.wallet]))[0];
+      if (before && !before.left_at) return reply({ already: true });
+      try { await limit(`signup:${ip(req)}`, DEFAULTS.signupsPerConnection, 14 * 86400); } catch { throw new Stop(429, "This connection has reached its sign-up limit."); }
+      await db.q("insert into nygf.signups(wallet,registered_at,consent) values ($1,$2,$3::text::jsonb) on conflict (wallet) do update set registered_at=excluded.registered_at, consent=excluded.consent, left_at=null",
+        [s.wallet, iso(now()), JSON.stringify({ rules: RULES_VERSION, adult: true, country: place, signed: s.authenticated_at })]);
+      return reply({ already: false });
+    },
+    // Takes a wallet out of every gift that hasn't locked its list yet, including one that was in only because it holds the coin.
+    "POST leave": async (req) => {
+      const s = await session(req);
+      if (!s) throw new Stop(401, "Connect your wallet first.");
+      await body(req);
+      await limit(`enter:${ip(req)}`, 10, 60);
+      await db.q("insert into nygf.signups(wallet,registered_at,left_at) values ($1,$2,$2) on conflict (wallet) do update set left_at=excluded.left_at", [s.wallet, iso(now())]);
+      return reply({ ok: true });
     },
     "GET cron": async (req) => {
       if (!h.cronSecret || !same(req.headers.get("authorization") ?? "", `Bearer ${h.cronSecret}`)) throw new Stop(401, "No.");

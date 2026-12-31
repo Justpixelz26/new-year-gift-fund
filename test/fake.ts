@@ -38,8 +38,10 @@ export class FakeChain implements Chain {
   launched = true;
   async exists() { return this.launched; }
   async holdings(_: string, w: string[]) { this.up(); return new Map(w.map((x) => [x, this.held.get(x) ?? 0n])); }
-  async countHolders() { return this.held.size; }
-  isWallet() { return true; }
+  holdersDown = false;
+  async holders() { if (this.holdersDown) return null; return new Map([...this.held].filter(([, n]) => n > 0n)); }
+  pools = new Set<string>();
+  isWallet(a: string) { return !this.pools.has(a); }
   private make(to: string | undefined, lamports: bigint, memo: string) {
     const signature = `sig${++this.n}`;
     this.txs.set(signature, { to, lamports, memo, status: "unknown", slot: 0, sends: 0, raw: signature });
@@ -78,7 +80,7 @@ export class FakeChain implements Chain {
 export async function world(start = (midnights.moments.at(-1)!.at + 3600) * 1000) {
   const pg = new PGlite({ parsers: { 20: (x: string) => BigInt(x) } });
   await pg.exec(`begin; ${readFileSync("db/001_init.sql", "utf8")} commit;`);
-  await pg.exec("create role nygf_app; " + readFileSync("db/004_messages.sql", "utf8"));
+  await pg.exec("create role nygf_app; " + readFileSync("db/004_messages.sql", "utf8") + readFileSync("db/005_signups.sql", "utf8"));
   const db: Db = { q: async (t, p = []) => (await pg.query(t, p.map(plain))).rows as never };
   const chain = new FakeChain();
   const clock = { t: start };

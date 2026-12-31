@@ -3,7 +3,7 @@ import { getWallets } from "@wallet-standard/app";
 import type { Wallet, WalletAccount } from "@wallet-standard/base";
 import bs58 from "bs58";
 import { api } from "./api";
-export type Me = { wallet: string | null; admin?: boolean; entries?: { drawing: number; public_id: string; registered_at: string; status: string; won: boolean | null; counted: boolean }[] };
+export type Me = { wallet: string | null; admin?: boolean; signedUp?: boolean; left?: boolean; holds?: boolean; wins?: { drawing: number; gift: string; status: string }[] };
 
 export function listWallets() { return getWallets().get().filter((w) => "standard:connect" in w.features && "solana:signMessage" in w.features); }
 export function watchWallets(cb: () => void) { const w = getWallets(), a = w.on("register", cb), b = w.on("unregister", cb); return () => { a(); b(); }; }

@@ -26,13 +26,15 @@ export function getApp() {
     if (!env.DATABASE_URL) throw new Error("DATABASE_URL is missing");
     const x = xKeys(env), signer = readKey(env.TREASURY_SECRET_KEY);
     const chain = new SolanaChain(env.SOLANA_RPC_URL?.trim() || "https://api.mainnet-beta.solana.com", signer);
+    const adminWallets = (env.ADMIN_WALLETS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
     const engine = new Engine({
+      insiders: adminWallets,
       db: connect(env.DATABASE_URL), chain, feeds, now: Date.now,
       helius: /^https:\/\/[^/]*mainnet[^/]*helius/.test((env.SOLANA_RPC_URL ?? "").trim()), postToX: x ? poster(x) : null, livePayouts: env.LIVE_PAYOUTS === "true", signerAddress: signer ? signer.publicKey.toBase58() : null, robotCheck: Boolean(env.TURNSTILE_SECRET_KEY && env.TURNSTILE_SITE_KEY),
     });
     return createApp({
       engine, origin: env.SITE_ORIGIN || null, cronSecret: env.CRON_SECRET || null,
-      adminWallets: (env.ADMIN_WALLETS ?? "").split(",").map((x) => x.trim()).filter(Boolean),
+      adminWallets,
       turnstileSecret: env.TURNSTILE_SECRET_KEY || null, turnstileSiteKey: env.TURNSTILE_SITE_KEY || null,
     });
   })().catch((e) => { app = undefined; throw e; });

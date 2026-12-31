@@ -1,4 +1,4 @@
-import { BLOCKED_COUNTRIES, sol } from "../../shared/config";
+import { BLOCKED_COUNTRIES, coins, sol } from "../../shared/config";
 import { DRAND } from "../../shared/draw-info";
 import type { Fund } from "../api";
 import { SITE } from "../../shared/config";
@@ -8,7 +8,7 @@ const COUNTRY: Record<string, string> = { CU: "Cuba", IR: "Iran", KP: "North Kor
 const PROGRAMS: [string, string][] = [["Pump.fun", "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"], ["PumpSwap", "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"], ["Pump.fun fee sharing", "pfeeUxB6jkeY1Hxd7CsFCAjcbHA9rWtchMGdZ6VojVZ"]];
 
 export function Morning({ fund }: { fund: Fund | null }) {
-  const holders = fund?.policy === "holders", win = fund?.windowMinutes ?? 60, hour = win % 60 === 0 ? `${win / 60} hour${win === 60 ? "" : "s"}` : `${win} minutes`, reserve = sol(fund?.feeReserve ?? "20000000");
+  const holders = fund?.policy === "holders", min = `${coins(fund?.holderMinimum ?? "100000000000")} ${SITE.ticker}`, win = fund?.windowMinutes ?? 60, hour = win % 60 === 0 ? `${win / 60} hour${win === 60 ? "" : "s"}` : `${win} minutes`, reserve = sol(fund?.feeReserve ?? "20000000");
   return (
     <section id="morning" className="morning">
       <div className="dawn" aria-hidden="true" />
@@ -31,10 +31,11 @@ export function Morning({ fund }: { fund: Fund | null }) {
 
           <h2>Questions</h2>
           <div className="faq">
-            <details><summary>Who can enter?</summary><p>{holders ? "Anyone 18 or older who holds the coin when they enter and when entry closes, and who is allowed to where they live. Any amount counts." : "Anyone 18 or older who is allowed to where they live. You don't need to hold the coin."}</p></details>
-            <details><summary>Does owning the coin help?</summary><p>No. Owning it, buying more or trading it doesn't change your odds. One wallet is one entry, and each entry has the same chance.</p></details>
+            <details><summary>Who can enter?</summary><p>{holders ? "Anyone 18 or older who holds the coin when they enter and when entry closes, and who is allowed to where they live. Any amount counts." : `Anyone 18 or older who is allowed to where they live. Sign up free once and you're in for every gift. Wallets holding ${min} or more are entered automatically.`}</p></details>
+            <details><summary>Does owning the coin help?</summary><p>Not with your odds. Holding {min} only saves you the sign-up. One wallet is one entry however you got in, buying more doesn't add entries, and each entry has the same chance.</p></details>
             <details><summary>When is the next gift?</summary><p>When the fund can cover one. Gifts come from real trading fees, so there are no guaranteed dates. On New Year's Eve, gifts are tied to midnights. After that, each one stays open for {hour}.</p></details>
-            <details><summary>Can one person use many wallets?</summary><p>Some may try. {holders ? "Each wallet has to hold the coin, and sign-ups are rate limited, but" : "There's a robot check and a limit on entries from one connection, but"} a wallet doesn't prove who someone is and we don't claim to stop it completely.</p></details>
+            <details><summary>Can one person use many wallets?</summary><p>Some may try. {holders ? "Each wallet has to hold the coin, and sign-ups are rate limited, but" : "Sign-ups have a robot check and a limit for each connection, and automatic entry needs a minimum holding, but"} a wallet doesn't prove who someone is and we don't claim to stop it completely.</p></details>
+            <details><summary>How do I leave?</summary><p>Connect your wallet under "Enter" and choose "Take my wallet out". It counts for every gift whose list isn't locked yet, even if you hold the coin.</p></details>
             <details><summary>What do winners have to do?</summary><p>Nothing, and there's nothing to pay. Anyone asking a winner for a fee, a key or a seed phrase is a scammer.</p></details>
             <details><summary>Are the fireworks real footage?</summary><p>No. They're drawn live by this site at the real moment each place enters 2027.</p></details>
           </div>
@@ -42,14 +43,14 @@ export function Morning({ fund }: { fund: Fund | null }) {
           <h2 id="rules">Official rules</h2>
           <div className="rules">
             <p><strong>Sponsor.</strong> {fund?.sponsor ? <>{fund.sponsor.name}. Contact: {fund.sponsor.contact?.startsWith("@") ? <a href={`https://x.com/${fund.sponsor.contact.slice(1)}`} target="_blank" rel="noreferrer">{fund.sponsor.contact} on X</a> : fund.sponsor.contact}.</> : "The sponsor's name and contact will be published here before the first gift opens."}</p>
-            <p><strong>Who can enter.</strong> {holders ? "People aged 18 or older whose wallet holds any amount of the coin when they enter and when entry closes. The coin has to be in the wallet's standard token account." : "No purchase is necessary, and buying the coin doesn't improve your odds. Open worldwide to people aged 18 or older."} Not open to people in {BLOCKED_COUNTRIES.map((c) => COUNTRY[c]).join(", ")} or the occupied regions of Ukraine, to anyone under US sanctions, or anywhere this giveaway isn't allowed. Void where prohibited.</p>
-            <p><strong>How to enter.</strong> Connect a Solana wallet, sign the free message and accept these rules before entry closes. One entry per person and wallet for each gift. Entry closes at the time shown on the gift.</p>
+            <p><strong>Who can enter.</strong> {holders ? "People aged 18 or older whose wallet holds any amount of the coin when they enter and when entry closes. The coin has to be in the wallet's standard token account." : "No purchase is necessary, and buying the coin doesn't improve your odds: the free sign-up gives the same single entry. Open worldwide to people aged 18 or older."} Not open to people in {BLOCKED_COUNTRIES.map((c) => COUNTRY[c]).join(", ")} or the occupied regions of Ukraine, to anyone under US sanctions, or anywhere this giveaway isn't allowed. The sponsor's own wallets and the gift fund can't win. Void where prohibited.</p>
+            <p><strong>How to enter.</strong> {holders ? "Connect a Solana wallet, sign the free message and accept these rules once." : `There are two ways, and both give one entry in each gift. Free: connect a Solana wallet, sign the free message and accept these rules once. Automatic: hold ${min} or more in your wallet when a gift's entry closes.`} A sign-up counts for every gift whose entry closes after it, until you take your wallet out. One entry per person for each gift. If you hold the coin and aren't allowed to take part, or don't want to, take your wallet out on this page. If the holder list can't be read right at closing, the last one saved in the 20 minutes before is used.</p>
             <p><strong>Gifts.</strong> SOL, in the size shown when the gift opens. No substitutes. The dollar value shown is an estimate at the time. Odds depend on the number of eligible entries.</p>
             <p><strong>Selection.</strong> By the public formula and the drand round named when the gift opens. The result is final and can't be redrawn. Winners don't need to be present. The winning wallet is shown on this page right after the draw, and the full list of winners stays under Results.</p>
             <p><strong>If a draw can't happen.</strong> A gift is cancelled, and its SOL returns to the fund, only if nobody eligible entered or the entry list couldn't be published before the randomness. If randomness or Solana is late, the draw or payment waits and then continues.</p>
             <p><strong>Payment.</strong> Sent to the winning wallet, normally within minutes. The winner covers any tax they owe.</p>
-            <p><strong>Privacy.</strong> Wallet addresses of entrants are published so anyone can check the draw. We keep a record of your consent and country, and don't publish it. If you win, your wallet address and the gift amount are shown on this site and on the livestream.</p>
-            <p><strong>Changes.</strong> New rules only apply to gifts opened after them. This is version {fund?.rulesVersion ?? "2026-12-30"}.</p>
+            <p><strong>Privacy.</strong> Wallet addresses of entrants are published so anyone can check the draw. If you sign up, we keep a record of your consent and country, and don't publish it. If you win, your wallet address and the gift amount are shown on this site and on the livestream.</p>
+            <p><strong>Changes.</strong> New rules only apply to gifts opened after them. This is version {fund?.rulesVersion ?? "2026-12-31"}.</p>
           </div>
 
           <h2>Addresses</h2>

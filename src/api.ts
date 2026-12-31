@@ -8,6 +8,7 @@ export type FullDrawing = Drawing & { algorithm: string; drand: { name: string; 
 export type FundTx = { signature: string; direction: "in" | "out" | "none"; lamports: string; fee_lamports: string; type: "creator_fee" | "gift" | "network" | "deposit" | "other"; block_time: string | null; drawing_id: string | null };
 export type Fund = {
   now: number; live: boolean; stage: "token" | "setup" | "paused" | "live"; mint: string | null; treasury: string | null; policy: "holders" | "open"; rulesVersion: string; sponsor: { name: string; contact: string } | null; turnstileSiteKey: string | null;
+  signup: boolean; signups: number; holdersEntered: number | null; holderMinimum: string;
   tiers: { from: string; gift: string }[]; feeReserve: string; windowMinutes: number; midnightOpenMinutes: number; midnightCloseMinutes: number; selectDelayMinutes: number;
   feeRoute: { ok: boolean; locked: boolean; reason: string | null } | null;
   treasuryState: { confirmed: string; pending: string | null; reserved: string; spendable: string; nextGift: string | null; usdMicros: string | null; priceAt: string | null; holders: number | null; holdersAt: string | null; takenAt: string; stale: boolean } | null;
@@ -25,7 +26,7 @@ const PREVIEW = import.meta.env.VITE_PREVIEW === "1";
 export function useFund() {
   const [fund, setFund] = useState<Fund | null>(null), [down, setDown] = useState(false);
   useEffect(() => {
-    if (PREVIEW) { setFund({ now: Date.now(), live: false, stage: "token", mint: null, treasury: null, policy: "open", rulesVersion: "2026-12-30", sponsor: null, turnstileSiteKey: null, tiers: [["100000000", "100000000"], ["1000000000", "250000000"], ["3000000000", "500000000"], ["5000000000", "1000000000"], ["10000000000", "2000000000"]].map(([from, gift]) => ({ from, gift })), feeReserve: "20000000", windowMinutes: 60, midnightOpenMinutes: 58, midnightCloseMinutes: 4, selectDelayMinutes: 4, feeRoute: null, treasuryState: null, totals: { fees: "0", gifts: "0", network: "0", deposits: "0", completed: 0, distributed: "0" }, transactions: [], drawings: [], history: [] }); return; }
+    if (PREVIEW) { setFund({ now: Date.now(), live: false, stage: "token", mint: null, treasury: null, policy: "open", rulesVersion: "2026-12-31", sponsor: null, turnstileSiteKey: null, signup: false, signups: 0, holdersEntered: null, holderMinimum: "100000000000", tiers: [["100000000", "100000000"], ["1000000000", "250000000"], ["3000000000", "500000000"], ["5000000000", "1000000000"], ["10000000000", "2000000000"]].map(([from, gift]) => ({ from, gift })), feeReserve: "20000000", windowMinutes: 60, midnightOpenMinutes: 58, midnightCloseMinutes: 4, selectDelayMinutes: 4, feeRoute: null, treasuryState: null, totals: { fees: "0", gifts: "0", network: "0", deposits: "0", completed: 0, distributed: "0" }, transactions: [], drawings: [], history: [] }); return; }
     let on = true, timer = 0;
     const load = async () => {
       try {

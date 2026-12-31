@@ -1,7 +1,7 @@
 import type { Wallet } from "@wallet-standard/base";
 import { useEffect, useRef, useState } from "react";
-import { sol } from "../../shared/config";
-import { api, type Drawing, type Fund } from "../api";
+import { SITE, coins, sol } from "../../shared/config";
+import { api, type Fund } from "../api";
 import { MOMENTS, brief, short, viewerTime } from "../lib";
 import { listWallets, openIn, signIn, watchWallets, type Me } from "../wallet";
 
@@ -22,38 +22,51 @@ export function Enter({ fund, down, t }: { fund: Fund | null; down: boolean; t: 
   useEffect(() => { api<Me>("me").then(setMe).catch(() => {}); }, []);
   const open = (fund?.drawings ?? []).filter((d) => d.status === "open" && +new Date(d.closesAt) > t), rest = (fund?.drawings ?? []).filter((d) => !open.includes(d));
   const run = async (f: () => Promise<void>) => { setBusy(true); setError(""); try { await f(); } catch (e) { const m = (e as Error).message ?? ""; setError(/reject|cancel|denied/i.test(m) ? "The request was cancelled in your wallet." : m || "That didn't work. Try again."); } setBusy(false); };
-  const enter = (d: Drawing) => run(async () => { await api("enter", { drawing: d.id, adult: true, rules: fund!.rulesVersion, turnstile: token }); setMe(await api<Me>("me")); setToken(""); });
-  const holders = fund?.policy === "holders", needRobot = Boolean(fund?.turnstileSiteKey) && !token;
-  const waiting = down ? ["Entry isn't loading", "The server isn't answering. This page keeps trying."]
-    : !fund ? ["Checking for open gifts", ""]
-    : fund.stage === "token" ? ["Entry opens after the coin launches", "The first gift opens once the coin is live and at least 0.1 SOL is ready to give."]
-    : fund.stage === "setup" ? ["Entry isn't open yet", "The official rules are being finalised. No gift is announced until then."]
+  const refresh = async () => setMe(await api<Me>("me"));
+  const join = () => run(async () => { await api("enter", { adult: true, rules: fund!.rulesVersion, turnstile: token }); setToken(""); await refresh(); });
+  const leave = () => run(async () => { await api("leave", {}); setAgree(false); await refresh(); });
+  const needRobot = Boolean(fund?.turnstileSiteKey) && !token, min = coins(fund?.holderMinimum ?? "0"), auto = Boolean(me?.holds && !me.left), isIn = Boolean(me?.signedUp || auto);
+  const waiting = down ? ["Sign-up isn't loading", "The server isn't answering. This page keeps trying."]
+    : !fund ? ["Checking for gifts", ""]
     : fund.stage === "paused" ? ["New gifts are paused", "Gifts already drawn stay on the books and results can't change."]
-    : ["No gift is open right now", "The next one opens by itself once the fund can cover it."];
+    : fund.signup ? ["Sign up once, in for every gift", fund.stage === "live" ? "No gift is open this minute. The next one opens by itself once the fund can cover it, and you'll already be in." : "You can sign up now. Gifts start once the coin is live and at least 0.1 SOL is ready to give."]
+    : ["Sign-up isn't open yet", "The official rules are being finalised. No gift is announced until then."];
   return (
     <section id="enter" className="enter">
       <div className="panel">
         {open.length === 0 ? <><h2>{waiting[0]}</h2>{waiting[1] && <p className="lede">{waiting[1]}</p>}</> : <h2>{open.length === 1 ? `${sol(open[0].gift)} SOL is open for entry` : `${open.length} gifts are open for entry`}</h2>}
 
-        {open.map((d) => {
-          const mine = me?.entries?.find((e) => e.drawing === d.id);
-          return (
-            <article key={d.id} className="ticket">
-              <header><h3>Gift {d.id}: {sol(d.gift)} SOL</h3>{d.moment !== null && <p>Drawn as 2027 reaches {MOMENTS[d.moment].lead}</p>}</header>
-              <dl><div><dt>Entry closes in</dt><dd>{brief(+new Date(d.closesAt) - t)}</dd></div><div><dt>Drawn</dt><dd>{viewerTime(+new Date(d.selectsAt))}</dd></div><div><dt>Entries</dt><dd>{d.entries ?? 0}</dd></div></dl>
-              {mine ? <p className="in">You're in. Entry {mine.public_id}. {holders && "Keep holding until entry closes, or it won't count."}</p>
-                : me?.wallet ? <>
-                    <label className="agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I'm 18 or older, I'm allowed to enter where I live, and I accept the <a href="#rules">official rules</a>.</span></label>
-                    {fund!.turnstileSiteKey && <Robot siteKey={fund!.turnstileSiteKey} onToken={setToken} />}
-                    <button className="go" disabled={!agree || busy || needRobot} onClick={() => enter(d)}>{busy ? "Entering" : "Enter this gift"}</button>
-                  </> : null}
-            </article>
-          );
-        })}
+        {open.map((d) => (
+          <article key={d.id} className="ticket">
+            <header><h3>Gift {d.id}: {sol(d.gift)} SOL</h3>{d.moment !== null && <p>Drawn as 2027 reaches {MOMENTS[d.moment].lead}</p>}</header>
+            <dl><div><dt>Entry closes in</dt><dd>{brief(+new Date(d.closesAt) - t)}</dd></div><div><dt>Drawn</dt><dd>{viewerTime(+new Date(d.selectsAt))}</dd></div></dl>
+            {isIn && <p className="in">You're in this one.</p>}
+          </article>
+        ))}
 
-        {open.length > 0 && !me?.wallet && (
+        {fund && (fund.signups > 0 || Boolean(fund.holdersEntered)) && <dl className="counts"><div><dt>Signed up</dt><dd>{fund.signups.toLocaleString("en-US")}</dd></div>{fund.holdersEntered !== null && <div><dt>In by holding the coin</dt><dd>{fund.holdersEntered.toLocaleString("en-US")}</dd></div>}</dl>}
+
+        {me?.wallet && isIn && (
+          <div className="joined">
+            <p className="in">{me.signedUp ? "You're in for every gift from now on. There's nothing else to do." : `You're in automatically because this wallet holds ${min} or more ${SITE.ticker}.`}</p>
+            {!me.signedUp && fund?.signup && <p className="fine">That lasts as long as you hold them when entry closes. Sign up below to stay in either way. It's still one entry.</p>}
+            <button className="text" disabled={busy} onClick={leave}>Take my wallet out</button>
+          </div>
+        )}
+        {me?.wallet && me.left && <p className="fine">Your wallet is out of future gifts. Sign up again to come back.</p>}
+        {me?.wins?.map((w) => <p key={w.drawing} className="in">You won gift {w.drawing}: {sol(w.gift)} SOL. {w.status === "paid" ? "It's in your wallet." : "Payment is on its way."}</p>)}
+
+        {fund?.signup && me?.wallet && !me.signedUp && (
+          <div className="join">
+            <label className="agree"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I'm 18 or older, I'm allowed to enter where I live, and I accept the <a href="#rules">official rules</a>.</span></label>
+            {fund.turnstileSiteKey && <Robot siteKey={fund.turnstileSiteKey} onToken={setToken} />}
+            <button className="go" disabled={!agree || busy || needRobot} onClick={join}>{busy ? "Signing up" : "Enter every gift"}</button>
+          </div>
+        )}
+
+        {fund?.signup && !me?.wallet && (
           <div className="connect">
-            <p>{holders ? "Any amount of the coin gets you one entry. Holding more doesn't change your odds." : "Entry is free and no purchase is needed. Everyone gets one entry with the same odds, whether or not they own the coin."} You sign a message, never a transaction.</p>
+            <p>Free, with no purchase needed. You sign a message, never a transaction.</p>
             {wallets.map((w) => <button key={w.name} className="go" disabled={busy} onClick={() => run(async () => setMe(await signIn(w)))}><img src={w.icon} alt="" width={22} height={22} />{busy ? "Check your wallet" : `Connect ${w.name}`}</button>)}
             {wallets.length === 0 && <><a className="go" href={openIn("phantom")}>Open in Phantom</a><a className="alt" href={openIn("solflare")}>Open in Solflare</a><p className="fine">No wallet was found in this browser. These links open this page inside your wallet app.</p></>}
           </div>
@@ -63,11 +76,11 @@ export function Enter({ fund, down, t }: { fund: Fund | null; down: boolean; t: 
 
         {rest.length > 0 && <ul className="soon">{rest.map((d) => <li key={d.id}><strong>Gift {d.id}, {sol(d.gift)} SOL.</strong> {d.status === "paying" || d.status === "drawn" ? <>Won by {short(d.winner!)}. Payment on its way.</> : d.status === "committed" ? <>{d.entries} entries locked. Drawn {viewerTime(+new Date(d.selectsAt))}.</> : <>Entry has closed. Checking entries.</>}</li>)}</ul>}
 
-        {open.length === 0 && (
+        {!isIn && (
           <ol className="how">
-            <li><strong>Connect a Solana wallet.</strong> {holders ? "It needs to hold the coin. Any amount counts as one entry." : "You don't need to own the coin."}</li>
-            <li><strong>Sign a message.</strong> Entry is free and can't move your funds.</li>
-            <li><strong>Watch the draw.</strong> The winner's SOL is sent straight to their wallet.</li>
+            <li><strong>Sign up once.</strong> It covers every gift from then on. You don't need to own the coin.</li>
+            <li><strong>Or hold {min} {SITE.ticker}.</strong> You're entered automatically at every draw, with the same odds.</li>
+            <li><strong>That's it.</strong> If your wallet wins, the SOL is sent straight to it.</li>
           </ol>
         )}
       </div>

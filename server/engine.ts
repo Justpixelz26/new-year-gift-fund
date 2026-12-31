@@ -20,6 +20,8 @@ export type Env = {
   helius?: boolean;
   /** Posts to the project's X account. Missing until its keys are set. */
   postToX?: PostToX | null;
+  /** The owner's own wallets. They never take part. */
+  insiders?: string[];
   /** Whether Cloudflare Turnstile is configured */
   robotCheck: boolean;
 };
@@ -90,7 +92,7 @@ export class Engine {
       await this.job("treasury", `treasury:${five}`, () => this.snapshot(s));
       await this.job("open", `open:${min}`, () => this.open(s));
     }
-    if (s.mint) await this.job("holders", `holders:${Math.floor(min / 60)}`, () => this.updateHolders(s));
+    if (s.mint) await this.job("holders", `holders:${five}`, () => this.updateHolders(s));
     if (min % 60 === 0) await this.job("cleanup", `cleanup:${min}`, () => this.cleanup());
   }
 
@@ -114,9 +116,21 @@ export class Engine {
     return p;
   }
   async updateHolders(s: Settings) {
-    const n = await this.e.chain.countHolders(s.mint!);
-    if (n !== null) await this.put("holders", { count: n, at: iso(this.e.now()) });
-    return n;
+    const all = await this.e.chain.holders(s.mint!);
+    if (!all) return null;
+    const list = this.qualifying(all, s), at = iso(this.e.now());
+    await this.put("holder_list", { wallets: list, at });
+    await this.put("holders", { count: all.size, entered: list.length, at });
+    return { count: all.size, entered: list.length };
+  }
+  /** Holders who are in without signing up. Pools, curves and other program accounts aren't people, so they're left out. */
+  private qualifying = (all: Map<string, bigint>, s: Settings) => [...all].filter(([w, n]) => n >= s.holderMinimum && this.e.chain.isWallet(w)).map(([w]) => w);
+  /** Reads who holds the coin right now. If that fails, the list saved minutes ago stands in. With neither, the caller tries again. */
+  private async holdersNow(s: Settings): Promise<string[]> {
+    try { const all = await this.e.chain.holders(s.mint!); if (all) return this.qualifying(all, s); } catch (err) { console.warn("holders", (err as Error).message); }
+    const saved = await this.get<{ wallets: string[]; at: string }>("holder_list");
+    if (saved && this.e.now() - +new Date(saved.at) < 20 * 60_000) return saved.wallets;
+    throw new Error("The holder list can't be read");
   }
   private put = (key: string, value: unknown) =>
     this.db.q("insert into nygf.config(key,value) values ($1,$2::text::jsonb) on conflict (key) do update set value=excluded.value, updated_at=now()", [key, JSON.stringify(value)]);
@@ -254,7 +268,10 @@ export class Engine {
     const deadline = timeOfRound(Number(d.drand_round)) * 1000 - COMMIT_MARGIN_MS;
     if (this.e.now() >= deadline) return this.void_(d.id, "The entry list could not be published in time");
     const entries = await this.db.q("select wallet from nygf.entries where drawing_id=$1 and eligible and registered_at < $2", [d.id, d.closes_at]);
-    let wallets = canonicalList(entries.map((x) => x.wallet));
+    const signed = await this.db.q("select wallet, left_at is not null as out from nygf.signups where registered_at < $1 or left_at is not null", [d.closes_at]);
+    const holders = d.entry_policy === "open" ? await this.holdersNow(s) : [];
+    const out = new Set([s.treasury, ...(this.e.insiders ?? []), ...signed.filter((x) => x.out).map((x) => x.wallet)]);
+    let wallets = canonicalList([...entries, ...signed].map((x) => x.wallet as string).concat(holders).filter((w) => !out.has(w)));
     if (d.entry_policy === "holders" && wallets.length) {
       const held = await this.e.chain.holdings(s.mint!, wallets);
       wallets = wallets.filter((w) => (held.get(w) ?? 0n) > 0n);

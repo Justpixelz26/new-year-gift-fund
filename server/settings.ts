@@ -4,7 +4,7 @@ import type { Db } from "./db.js";
 export type Settings = {
   mint: string | null; treasury: string | null; paused: boolean;
   sponsorName: string | null; sponsorContact: string | null; counselApproved: boolean;
-  entryPolicy: EntryPolicy; tiers: Tier[]; feeReserve: bigint; collectThreshold: bigint;
+  entryPolicy: EntryPolicy; tiers: Tier[]; feeReserve: bigint; collectThreshold: bigint; holderMinimum: bigint;
   windowMinutes: number; midnightOpenMinutes: number; midnightCloseMinutes: number; midnightLatestOpenMinutes: number; selectDelayMinutes: number;
 };
 const ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -29,12 +29,13 @@ export const FIELDS: Record<keyof Settings, (v: any) => unknown> = {
   },
   feeReserve: (v) => { const n = lamports(v); if (n < 5_000_000n || n > 500_000_000n) throw new Error("Reserve must be 0.005 to 0.5 SOL"); return n; },
   collectThreshold: lamports,
+  holderMinimum: (v) => { const n = lamports(v); if (n < 1n) throw new Error("Must be above zero"); return n; },
   windowMinutes: minutes(10, 10_080), midnightOpenMinutes: minutes(10, 1440), midnightCloseMinutes: minutes(3, 60),
   midnightLatestOpenMinutes: minutes(8, 1440), selectDelayMinutes: minutes(3, 60),
 };
 export const DEFAULT_SETTINGS: Settings = {
   mint: null, treasury: null, paused: false, sponsorName: null, sponsorContact: null, counselApproved: false,
-  entryPolicy: DEFAULTS.entryPolicy, tiers: DEFAULT_TIERS, feeReserve: DEFAULT_FEE_RESERVE, collectThreshold: DEFAULTS.collectThreshold,
+  entryPolicy: DEFAULTS.entryPolicy, tiers: DEFAULT_TIERS, feeReserve: DEFAULT_FEE_RESERVE, collectThreshold: DEFAULTS.collectThreshold, holderMinimum: DEFAULTS.holderMinimum,
   windowMinutes: DEFAULTS.windowMinutes, midnightOpenMinutes: DEFAULTS.midnightOpenMinutes, midnightCloseMinutes: DEFAULTS.midnightCloseMinutes,
   midnightLatestOpenMinutes: DEFAULTS.midnightLatestOpenMinutes, selectDelayMinutes: DEFAULTS.selectDelayMinutes,
 };
@@ -42,7 +43,7 @@ export const jsonSafe = (v: unknown): any => JSON.parse(JSON.stringify(v, (_, x)
 
 export async function loadSettings(db: Db): Promise<Settings> {
   const s: any = { ...DEFAULT_SETTINGS };
-  for (const { key, value } of await db.q("select key, value from nygf.config")) if (key in FIELDS) s[key] = FIELDS[key as keyof Settings](value);
+  for (const { key, value } of await db.q("select key, value from nygf.config where key <> 'holder_list'")) if (key in FIELDS) s[key] = FIELDS[key as keyof Settings](value);
   return s;
 }
 export async function saveSetting(db: Db, wallet: string, key: string, value: unknown) {

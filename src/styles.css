@@ -100,6 +100,7 @@ main { transition: opacity .5s; } main[data-show] { opacity: 0; visibility: hidd
 .ticket { margin-top: 26px; padding: 24px; background: #0e131df0; border-radius: var(--r); } .ticket header p { color: var(--mist); } .ticket h3 { font-size: 1.4rem; }
 .ticket dl { display: flex; flex-wrap: wrap; gap: 16px 34px; margin: 18px 0; } .ticket dt { font-size: .86rem; color: var(--mist); } .ticket dd { margin: 0; font-size: 1.15rem; font-weight: 560; }
 .agree { display: flex; gap: 12px; align-items: flex-start; margin: 4px 0 18px; cursor: pointer; } .agree input { width: 22px; height: 22px; flex: none; margin-top: 2px; accent-color: var(--lamp); } .in { color: var(--lamp); font-weight: 560; }
+.counts { display: flex; flex-wrap: wrap; gap: 12px 40px; margin-top: 24px; } .counts dt { font-size: .86rem; color: var(--mist); } .counts dd { margin: 0; font-size: 1.5rem; font-weight: 560; } .joined, .join { margin-top: 24px; } .joined .text { min-height: 44px; }
 .connect { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 24px; align-items: center; } .connect p { width: 100%; } .alt { min-height: 48px; display: inline-flex; align-items: center; } .soon { margin-top: 26px; } .soon li { padding: 12px 0; border-top: 1px solid #273042; }
 
 .results { padding-bottom: 24vh; }
