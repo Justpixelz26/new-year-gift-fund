@@ -1,10 +1,10 @@
 /** Posting to the project's X account with OAuth 2.0. The owner approves once on X, and the site keeps that approval fresh by itself. */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import type { Db } from "./db.js";
-export type PostToX = (text: string) => Promise<string>;
+export type PostToX = (text: string, image?: Uint8Array) => Promise<string>;
 export type XApp = { id: string; secret: string };
-type Tokens = { access: string; refresh: string; expires: number };
-export const X_SCOPES = "tweet.read tweet.write users.read offline.access";
+type Tokens = { access: string; refresh: string; expires: number; scope?: string };
+export const X_SCOPES = "tweet.read tweet.write users.read media offline.access";
 const TOKEN_URL = "https://api.x.com/2/oauth2/token", KEY = "x_tokens";
 
 export function xApp(env: Record<string, string | undefined>): XApp | null {
@@ -33,6 +33,7 @@ export class XAccount {
   };
   private save = (t: Tokens) => this.db.q("insert into nygf.config(key,value) values ($1,$2::text::jsonb) on conflict (key) do update set value=excluded.value, updated_at=now()", [KEY, JSON.stringify(seal(this.app, t))]);
   connected = async () => Boolean(await this.load());
+  canSendPictures = async () => /(^|\s)media(\.write)?(\s|$)/.test((await this.load())?.scope ?? "");
 
   authorizeUrl(state: string, verifier: string, redirect: string) {
     const q = { response_type: "code", client_id: this.app.id, redirect_uri: redirect, scope: X_SCOPES, state, code_challenge: createHash("sha256").update(verifier).digest("base64url"), code_challenge_method: "S256" };
@@ -42,7 +43,7 @@ export class XAccount {
     const r = await this.http(TOKEN_URL, { method: "POST", signal: AbortSignal.timeout(15_000), headers: { "content-type": "application/x-www-form-urlencoded", authorization: `Basic ${Buffer.from(`${encodeURIComponent(this.app.id)}:${encodeURIComponent(this.app.secret)}`).toString("base64")}` }, body: new URLSearchParams(params).toString() });
     const j: any = await r.json().catch(() => ({}));
     if (!r.ok || !j.access_token) throw new Error(`X said ${r.status}: ${String(j.error_description ?? j.error ?? "").slice(0, 160)}`);
-    return { access: j.access_token, refresh: j.refresh_token ?? params.refresh_token ?? "", expires: this.now() + Number(j.expires_in ?? 7200) * 1000 };
+    return { access: j.access_token, refresh: j.refresh_token ?? params.refresh_token ?? "", expires: this.now() + Number(j.expires_in ?? 7200) * 1000, scope: j.scope };
   }
   /** Finishes the approval. Only the project's own account is accepted, so nobody else can point the posts at theirs. */
   async connect(code: string, verifier: string, redirect: string) {
@@ -71,8 +72,16 @@ export class XAccount {
   async poster(): Promise<PostToX | null> {
     const access = await this.access();
     if (!access) return null;
-    return async (text) => {
-      const r = await this.http("https://api.x.com/2/tweets", { method: "POST", signal: AbortSignal.timeout(15_000), headers: { authorization: `Bearer ${access}`, "content-type": "application/json" }, body: JSON.stringify({ text }) });
+    return async (text, image) => {
+      let media: { media_ids: string[] } | undefined;
+      if (image) {
+        const form = new FormData(); form.set("media_category", "tweet_image"); form.set("media", new Blob([image as BlobPart], { type: "image/jpeg" }), "picture.jpg");
+        const u = await this.http("https://api.x.com/2/media/upload", { method: "POST", signal: AbortSignal.timeout(25_000), headers: { authorization: `Bearer ${access}` }, body: form });
+        const k: any = await u.json().catch(() => ({}));
+        if (!u.ok || !k.data?.id) throw new Error(`X said ${u.status}: ${String(k.detail ?? k.title ?? k.errors?.[0]?.message ?? "no picture id").slice(0, 160)}`);
+        media = { media_ids: [String(k.data.id)] };
+      }
+      const r = await this.http("https://api.x.com/2/tweets", { method: "POST", signal: AbortSignal.timeout(15_000), headers: { authorization: `Bearer ${access}`, "content-type": "application/json" }, body: JSON.stringify({ text, media }) });
       const j: any = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(`X said ${r.status}: ${String(j.detail ?? j.title ?? "").slice(0, 160)}`);
       return String(j.data?.id ?? "");

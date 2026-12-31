@@ -80,14 +80,14 @@ export class FakeChain implements Chain {
 export async function world(start = (midnights.moments.at(-1)!.at + 3600) * 1000) {
   const pg = new PGlite({ parsers: { 20: (x: string) => BigInt(x) } });
   await pg.exec(`begin; ${readFileSync("db/001_init.sql", "utf8")} commit;`);
-  await pg.exec("create role nygf_app; " + readFileSync("db/004_messages.sql", "utf8") + readFileSync("db/005_signups.sql", "utf8"));
+  await pg.exec("create role nygf_app; " + readFileSync("db/004_messages.sql", "utf8") + readFileSync("db/005_signups.sql", "utf8") + readFileSync("db/006_outbox.sql", "utf8"));
   const db: Db = { q: async (t, p = []) => (await pg.query(t, p.map(plain))).rows as never };
   const chain = new FakeChain();
   const clock = { t: start };
   const feed = { down: false, forged: false };
   const engine = new Engine({
     db, chain, now: () => clock.t, livePayouts: true, signerAddress: TREASURY, robotCheck: true,
-    feeds: { beacon: async (r) => { if (feed.down) throw new Error("drand down"); return beaconFor(feed.forged ? r + 1 : r); }, solUsdMicros: async () => 150_000_000n },
+    feeds: { beacon: async (r) => { if (feed.down) throw new Error("drand down"); return beaconFor(feed.forged ? r + 1 : r); }, solUsdMicros: async () => 150_000_000n, picture: async () => new Uint8Array([1, 2, 3]) },
   });
   const set = (k: string, v: unknown) => db.q("insert into nygf.config values ($1,$2::text::jsonb) on conflict (key) do update set value=excluded.value", [k, JSON.stringify(v)]);
   await set("mint", MINT); await set("treasury", TREASURY); await set("sponsorName", "Test"); await set("sponsorContact", "t@example.com"); await set("counselApproved", true);

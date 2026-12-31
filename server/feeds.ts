@@ -1,3 +1,4 @@
+import { SITE } from "../shared/config.js";
 import { DRAND } from "../shared/draw.js";
 import type { Feeds } from "./engine.js";
 
@@ -32,5 +33,10 @@ export const feeds: Feeds = {
     } catch {
       return micros(String((await json("https://api.coinbase.com/v2/prices/SOL-USD/spot")).data.amount));
     }
+  },
+  async picture(path) {
+    const r = await fetch(`${SITE.url}${path}`, { signal: AbortSignal.timeout(15_000) });
+    if (!r.ok || !/^image\//.test(r.headers.get("content-type") ?? "")) throw new Error(`The picture ${path} isn't on the site`);
+    return new Uint8Array(await r.arrayBuffer());
   },
 };

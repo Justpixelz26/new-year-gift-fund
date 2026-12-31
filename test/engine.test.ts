@@ -167,7 +167,7 @@ describe("posts to X", () => {
   it("announces a paid gift once, and doesn't retry when X never answered", async () => {
     const w = await world(Date.UTC(2026, 11, 31, 10, 5)); const sent: string[] = [];
     await w.db.q("insert into nygf.drawings(event_key,moment_id,gift_lamports,reserved_lamports,opens_at,closes_at,selects_at,drand_chain,drand_round,entry_policy,rules_version,status,entry_count,winner_wallet,paid_at) select 'x-test',0,100000000,0,$1::timestamptz - interval '1 hour',$1::timestamptz - interval '5 minutes',$1::timestamptz - interval '1 minute','c',1,'open','v','paid',3,'7e8ndhMzZDM12rBt8y3sb5QXNDYP8gUFfN4AM5WckD2N',$1::timestamptz", [new Date(w.clock.t - 60_000).toISOString()]);
-    w.engine.e.x = { poster: async () => async (t: string) => { sent.push(t); throw new Error("timed out"); } };
+    w.engine.e.x = { canSendPictures: async () => true, poster: async () => async (t: string) => { sent.push(t); throw new Error("timed out"); } };
     await w.engine.announce(); await w.engine.announce(); expect(sent).toHaveLength(1); expect(sent[0]).toContain("0.1 SOL"); expect(sent[0]).toContain("Kiritimati");
   });
 });

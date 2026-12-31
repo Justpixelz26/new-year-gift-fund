@@ -10,6 +10,8 @@ import { winnerPost, type PostToX, type XAccount } from "./x.js";
 export type Feeds = {
   beacon(round: number): Promise<string>;
   solUsdMicros(): Promise<bigint>;
+  /** A picture served by this site */
+  picture(path: string): Promise<Uint8Array>;
 };
 export type Env = {
   db: Db; chain: Chain; feeds: Feeds; now: () => number;
@@ -19,7 +21,7 @@ export type Env = {
   /** True when Solana is reached through the owner's Helius mainnet connection. */
   helius?: boolean;
   /** The project's X account. Missing until its app keys are set. */
-  x?: Pick<XAccount, "poster"> | null;
+  x?: Pick<XAccount, "poster" | "canSendPictures"> | null;
   /** The owner's own wallets. They never take part. */
   insiders?: string[];
   /** Whether Cloudflare Turnstile is configured */
@@ -84,6 +86,7 @@ export class Engine {
     const five = Math.floor(min / 5);
     await this.job("drawings", `drawings:${min}`, () => this.advance(s));
     await this.announce().catch((e) => console.warn("announce", (e as Error).message));
+    await this.sendOutbox().catch((e) => console.warn("outbox", (e as Error).message));
     await this.job("archive", `archive:${min}`, () => this.archive());
     await this.job("price", `price:${five}`, () => this.updatePrice());
     if (s.treasury) {
@@ -260,6 +263,21 @@ export class Engine {
         try { return { post: await post(winnerPost({ sol: sol(d.gift_lamports), winner: d.winner_wallet, entries: Number(d.entry_count), place: m?.lead ?? null })) }; }
         catch (err) { if (/^X said/.test((err as Error).message)) throw err; return { unsure: (err as Error).message }; } // No answer may still mean it was posted, so it isn't tried again.
       });
+    }
+  }
+  /** Posts the owner wrote, each sent once. A picture post waits until X has allowed pictures. */
+  async sendOutbox() {
+    if (!this.e.x) return;
+    const due = await this.db.q("select id, body, image from nygf.outbox where status='waiting' and post_at <= $1 order by post_at, id limit 3", [iso(this.e.now())]);
+    for (const p of due) {
+      if (p.image && !(await this.e.x.canSendPictures())) continue;
+      const post = await this.e.x.poster();
+      if (!post) return;
+      const image = p.image ? await this.e.feeds.picture(String(p.image)) : undefined;
+      // Marked before sending: a crash halfway leaves it unsent rather than posted twice.
+      if (!(await this.db.q("update nygf.outbox set status='sending' where id=$1 and status='waiting' returning id", [p.id])).length) continue;
+      try { await this.db.q("update nygf.outbox set status='sent', post_id=$2 where id=$1", [p.id, await post(String(p.body), image)]); }
+      catch (err) { await this.db.q("update nygf.outbox set status='failed', error=$2 where id=$1", [p.id, String((err as Error).message).slice(0, 300)]); }
     }
   }
   private reload = async (id: unknown) => (await this.db.q("select * from nygf.drawings where id=$1", [id]))[0];
