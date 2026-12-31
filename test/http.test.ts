@@ -7,8 +7,8 @@ import { createApp, network } from "../server/http.js";
 import { RULES_VERSION } from "../shared/config.js";
 import { SOL, world } from "./fake.js";
 
-async function site(policy = "open") {
-  const w = await world(); await w.set("entryPolicy", policy); w.chain.bal = SOL; await w.run(1);
+async function site(policy = "open", at?: number) {
+  const w = await world(); if (at) w.clock.t = at; await w.set("entryPolicy", policy); w.chain.bal = SOL; await w.run(1);
   const boss = Keypair.generate();
   const app = createApp({ engine: w.engine, origin: "https://gift.test", cronSecret: "s3cret", adminWallets: [boss.publicKey.toBase58()], turnstileSecret: null, turnstileSiteKey: null });
   const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
@@ -90,8 +90,9 @@ it("takes sign-ups before the coin exists, but not from the owner", async () => 
   expect((await s.call("POST", "enter", { ...accept }, { cookie: me.cookie })).status).toBe(200); expect((await s.call("POST", "enter", { ...accept }, { cookie: boss.cookie })).status).toBe(403);
 });
 it("opens the first midnight gift as soon as the coin is live, one at a time, with everyone who signed up in it", async () => {
-  const s = await site(); const first = midnights.moments[0].at * 1000; s.clock.t = first - 100 * 60_000;
-  const k = Keypair.generate(), me = await s.signIn(k); await s.call("POST", "enter", { ...accept }, { cookie: me.cookie });
-  await s.run(3); const d = await s.drawings(); expect(d).toHaveLength(1); expect(Number(d[0].moment_id)).toBe(0); expect(d[0].status).toBe("open");
-  await s.run(98); const after = await s.drawings(); expect(after[0].entry_list).toEqual([k.publicKey.toBase58()]); expect(after.some((x) => Number(x.moment_id) === 1)).toBe(true);
+  const s = await site("open", midnights.moments[0].at * 1000 - 100 * 60_000), k = Keypair.generate(), me = await s.signIn(k);
+  let d = await s.drawings(); expect(d.map((x) => [Number(x.moment_id), x.status])).toEqual([[0, "open"]]);
+  await s.call("POST", "enter", { ...accept }, { cookie: me.cookie });
+  await s.run(30); expect(await s.drawings()).toHaveLength(1);
+  await s.run(72); d = await s.drawings(); expect(d[0].entry_list).toEqual([k.publicKey.toBase58()]); expect(d[0].status).toBe("paid"); expect(d.some((x) => Number(x.moment_id) === 1)).toBe(true);
 });
