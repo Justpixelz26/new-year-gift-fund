@@ -41,7 +41,7 @@ export function Morning({ fund }: { fund: Fund | null }) {
 
           <h2 id="rules">Official rules</h2>
           <div className="rules">
-            <p><strong>Sponsor.</strong> {fund?.sponsor ? `${fund.sponsor.name}, ${fund.sponsor.contact}.` : "The sponsor's name and contact will be published here before the first gift opens."}</p>
+            <p><strong>Sponsor.</strong> {fund?.sponsor ? <>{fund.sponsor.name}. Contact: {fund.sponsor.contact?.startsWith("@") ? <a href={`https://x.com/${fund.sponsor.contact.slice(1)}`} target="_blank" rel="noreferrer">{fund.sponsor.contact} on X</a> : fund.sponsor.contact}.</> : "The sponsor's name and contact will be published here before the first gift opens."}</p>
             <p><strong>Who can enter.</strong> {holders ? "People aged 18 or older whose wallet holds any amount of the coin when they enter and when entry closes. The coin has to be in the wallet's standard token account." : "No purchase is necessary, and buying the coin doesn't improve your odds. Open worldwide to people aged 18 or older."} Not open to people in {BLOCKED_COUNTRIES.map((c) => COUNTRY[c]).join(", ")} or the occupied regions of Ukraine, to anyone under US sanctions, or anywhere this giveaway isn't allowed. Void where prohibited.</p>
             <p><strong>How to enter.</strong> Connect a Solana wallet, sign the free message and accept these rules before entry closes. One entry per person and wallet for each gift. Entry closes at the time shown on the gift.</p>
             <p><strong>Gifts.</strong> SOL, in the size shown when the gift opens. No substitutes. The dollar value shown is an estimate at the time. Odds depend on the number of eligible entries.</p>
@@ -60,7 +60,7 @@ export function Morning({ fund }: { fund: Fund | null }) {
             <li><span>drand {DRAND.name}</span><a href={`https://api.drand.sh/${DRAND.chain}/info`} target="_blank" rel="noreferrer">{DRAND.chain}</a></li>
           </ul>
           <footer>
-            <p>{SITE.name} (${SITE.ticker}) is a memecoin on Solana. It isn't connected to the Midnight Network or its NIGHT token.</p>
+            <p>{SITE.name} (${SITE.ticker}) is a memecoin on Solana. Follow it at <a href={`https://x.com/${SITE.x}`} target="_blank" rel="noreferrer">@{SITE.x}</a>. It isn't connected to the Midnight Network or its NIGHT token.</p>
             <p>Earth maps from NASA and <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer">Solar System Scope</a> (CC BY 4.0). Time zones from IANA {VERSION.tzdata} and <a href="https://github.com/evansiroky/timezone-boundary-builder" target="_blank" rel="noreferrer">timezone-boundary-builder</a>, © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> (ODbL).</p>
           </footer>
         </div>

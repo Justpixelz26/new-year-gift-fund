@@ -2,7 +2,7 @@
 export const SITE = {
   name: "Midnight",
   ticker: "MIDNIGHT",
-  x: "",
+  x: "MidnightNY_2026",
 };
 
 export const SOL = 1_000_000_000n;

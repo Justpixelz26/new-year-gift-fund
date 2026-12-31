@@ -37,7 +37,7 @@ ul, ol { list-style: none; padding: 0; }
 
 .bar { position: fixed; z-index: 5; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: calc(18px + env(safe-area-inset-top)) var(--gutter) 18px; pointer-events: none; background: linear-gradient(#000000d9, #00000000); transition: color .2s; } .day .bar { color: var(--ink); background: linear-gradient(var(--day) 55%, #e6eefb00); }
 .bar > * { pointer-events: auto; }
-.bar a { white-space: nowrap; } .name { display: inline-flex; align-items: center; gap: 10px; } .name img { height: 1.45em; width: auto; } .bar .name { font-weight: 650; font-stretch: 112%; text-decoration: none; }
+.bar a { white-space: nowrap; } .bar nav { align-items: center; } .onx { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: -10px -10px -10px -8px; } .onx svg { width: 17px; height: 17px; } .name { display: inline-flex; align-items: center; gap: 10px; } .name img { height: 1.45em; width: auto; } .bar .name { font-weight: 650; font-stretch: 112%; text-decoration: none; }
 .bar nav { display: flex; gap: 26px; font-size: .95rem; } .bar nav a { text-decoration: none; padding: 8px 0; } .bar nav a:hover { text-decoration: underline; }
 .sim { position: fixed; z-index: 9; bottom: 8px; left: 50%; translate: -50%; background: #7a1d2b; padding: 2px 12px; border-radius: 4px; font-size: .8rem; }
 

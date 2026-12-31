@@ -75,7 +75,7 @@ export function createApp(h: HttpEnv) {
   const LIST = "select d.*, (select count(*) from nygf.entries e where e.drawing_id=d.id) as live_entries from nygf.drawings d";
 
   async function state() {
-    const s = await loadSettings(db);
+    const s = await engine.current();
     const [blockers, snap, totals, txs, live, done, route] = await Promise.all([
       engine.blockers(s),
       db.q("select * from nygf.snapshots order by id desc limit 1"),

@@ -62,9 +62,18 @@ export class Engine {
     return true;
   }
 
-  async tick() {
+  /** The settings in force. A coin address can be saved before launch: it stays private and unused until the coin exists on Solana. */
+  async current(): Promise<Settings> {
     const s = await loadSettings(this.db);
-    const min = Math.floor(this.e.now() / 60_000);
+    if (s.mint && (await this.get<string>("mint_seen")) !== s.mint) s.mint = null;
+    return s;
+  }
+
+  async tick() {
+    const min = Math.floor(this.e.now() / 60_000), saved = await loadSettings(this.db);
+    if (saved.mint && (await this.get<string>("mint_seen")) !== saved.mint)
+      await this.job("launch", `launch:${min}`, async () => { if (!(await this.e.chain.exists(saved.mint!))) return "waiting for launch"; await this.put("mint_seen", saved.mint); return "live"; });
+    const s = await this.current();
     const five = Math.floor(min / 5);
     await this.job("drawings", `drawings:${min}`, () => this.advance(s));
     await this.job("archive", `archive:${min}`, () => this.archive());

@@ -150,3 +150,10 @@ it("writes each midnight into the archive once, three minutes after it happens",
   w.clock.t += 2.5 * 60_000; expect(await w.engine.archive()).toBe(1); expect(await w.engine.archive()).toBe(0);
   expect(await w.db.q("select moment_id from nygf.celebrations")).toHaveLength(1);
 });
+
+it("keeps a coin address private until the coin exists, then uses it by itself", async () => {
+  const w = await world(Date.UTC(2026, 11, 31, 3, 0));
+  w.chain.launched = false; await w.db.q("delete from nygf.config where key='mint_seen'");
+  await w.engine.tick(); expect((await w.engine.current()).mint).toBeNull();
+  w.chain.launched = true; w.clock.t += 60_000; await w.engine.tick(); expect((await w.engine.current()).mint).toBeTruthy();
+});

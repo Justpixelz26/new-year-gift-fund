@@ -35,6 +35,8 @@ export class FakeChain implements Chain {
   async balance() { this.up(); return { lamports: this.bal, slot: this.slot }; }
   async feeRoute() { this.up(); return this.route; }
   async pendingFees() { this.up(); return this.pending; }
+  launched = true;
+  async exists() { return this.launched; }
   async holdings(_: string, w: string[]) { this.up(); return new Map(w.map((x) => [x, this.held.get(x) ?? 0n])); }
   async countHolders() { return this.held.size; }
   isWallet() { return true; }

@@ -99,7 +99,7 @@ export default function Live() {
       </section>}
 
       <footer>
-        <p>{open && left ? <><b>{sol(open.gift)} SOL gift.</b> Enter free at {location.host} <em>{left.h ? `${left.h}h ` : ""}{pad(left.m)}m {pad(left.s)}s left</em></> : fire !== null && phase !== "winner" && phase !== "close" ? "Fireworks animated by this site" : location.host}</p>
+        <p>{open && left ? <><b>{sol(open.gift)} SOL gift.</b> Enter free at {location.host} <em>{left.h ? `${left.h}h ` : ""}{pad(left.m)}m {pad(left.s)}s left</em></> : fire !== null && phase !== "winner" && phase !== "close" ? "Fireworks animated by this site" : <>{location.host}<span className="handle">@{SITE.x} on X</span></>}</p>
         <div className="ruler"><i style={{ width: `${Math.min(100, Math.max(0, ((t / 1000 - A) / (B - A)) * 100))}%` }} />{MOMENTS.map((m) => <s key={m.id} className={m.id < n ? "on" : m.id === n ? "up" : ""} style={{ left: `${((m.at - A) / (B - A)) * 100}%` }} />)}</div>
         <p className="tally">{zonesPassed(t)} of {TOTAL_ZONES} time zones in 2027</p>
       </footer>

@@ -22,6 +22,7 @@ export type LedgerTx = {
 };
 
 export interface Chain {
+  exists(mint: string): Promise<boolean>;
   balance(address: string): Promise<{ lamports: bigint; slot: number }>;
   feeRoute(mint: string, treasury: string): Promise<FeeRoute>;
   pendingFees(mint: string): Promise<bigint>;
@@ -57,6 +58,11 @@ export class SolanaChain implements Chain {
     } catch {
       return false;
     }
+  }
+  /** True once the coin is a real token on Solana, not just an address someone has set aside. */
+  async exists(mint: string) {
+    const a = await this.c.getAccountInfo(new PublicKey(mint), "confirmed");
+    return Boolean(a && /^Token/.test(a.owner.toBase58()) && a.data.length >= 82);
   }
   async balance(address: string) {
     const r = await this.c.getBalanceAndContext(new PublicKey(address), "finalized");
