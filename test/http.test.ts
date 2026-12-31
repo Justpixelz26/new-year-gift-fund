@@ -1,3 +1,4 @@
+import midnights from "../src/data/midnights.json";
 import { expect, it } from "vitest";
 import { Keypair } from "@solana/web3.js";
 import nacl from "tweetnacl";
@@ -87,4 +88,10 @@ it("uses the saved holder list when Solana's index is down, and never draws with
 it("takes sign-ups before the coin exists, but not from the owner", async () => {
   const s = await site(); await s.db.q("delete from nygf.config where key='mint'"); const me = await s.signIn(Keypair.generate()), boss = await s.signIn(s.boss);
   expect((await s.call("POST", "enter", { ...accept }, { cookie: me.cookie })).status).toBe(200); expect((await s.call("POST", "enter", { ...accept }, { cookie: boss.cookie })).status).toBe(403);
+});
+it("opens the first midnight gift as soon as the coin is live, one at a time, with everyone who signed up in it", async () => {
+  const s = await site(); const first = midnights.moments[0].at * 1000; s.clock.t = first - 100 * 60_000;
+  const k = Keypair.generate(), me = await s.signIn(k); await s.call("POST", "enter", { ...accept }, { cookie: me.cookie });
+  await s.run(3); const d = await s.drawings(); expect(d).toHaveLength(1); expect(Number(d[0].moment_id)).toBe(0); expect(d[0].status).toBe("open");
+  await s.run(98); const after = await s.drawings(); expect(after[0].entry_list).toEqual([k.publicKey.toBase58()]); expect(after.some((x) => Number(x.moment_id) === 1)).toBe(true);
 });

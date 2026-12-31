@@ -206,9 +206,12 @@ export class Engine {
     const now = this.e.now();
     const events: { key: string; moment: number | null; closes: number; selects: number }[] = [];
     if (now <= LAST) {
+      // The next midnight opens as soon as nothing else is open. The ones after it keep to the usual lead time, since a gift's size is fixed when it opens.
+      const [{ busy }] = await this.db.q("select count(*)::int as busy from nygf.drawings where status='open'");
+      const next = busy ? null : midnights.moments.find((m) => now <= m.at * 1000 - s.midnightLatestOpenMinutes * 60_000)?.id ?? null;
       for (const m of midnights.moments) {
         const at = m.at * 1000;
-        if (now >= at - s.midnightOpenMinutes * 60_000 && now <= at - s.midnightLatestOpenMinutes * 60_000)
+        if ((m.id === next || now >= at - s.midnightOpenMinutes * 60_000) && now <= at - s.midnightLatestOpenMinutes * 60_000)
           events.push({ key: `midnight:${m.id}`, moment: m.id, closes: at - s.midnightCloseMinutes * 60_000, selects: at });
       }
     } else {
