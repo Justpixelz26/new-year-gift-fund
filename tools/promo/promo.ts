@@ -11,7 +11,7 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 // The name, standing behind the planet.
 let word: THREE.Mesh;
 async function makeWord() {
-  const T = (globalThis as any).TYPE, c = document.createElement("canvas"); c.width = 4096; c.height = 1024; const x = c.getContext("2d")!; const h = T.fit("MIDNIGHT", 3560); T.line(x, "MIDNIGHT", 268, 760 - h, h, "#fff");
+  const T = (globalThis as any).TYPE, c = document.createElement("canvas"); c.width = 4096; c.height = 1024; const x = c.getContext("2d")!; const h = T.fit("MIDNIGHT", 3560); T.line(x, "MIDNIGHT", 268, 870 - h, h, "#fff");
   const t = new THREE.CanvasTexture(c); t.anisotropy = 16; t.colorSpace = THREE.SRGBColorSpace;
   word = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, color: new THREE.Color(0.86, 0.87, 0.89), depthWrite: false })); word.renderOrder = -1; g.camera.add(word); g.scene.add(g.camera);
 }
@@ -29,7 +29,7 @@ let shot = "", fired = false, at = 0;
     at += dt; g.slow = 0; g.fireworks.detail = 1;
     if (shot === "take" && !fired && at >= 6.12) { fired = true; g.reduced = false; g.celebrate(NY); g.reduced = true; g.stage(ny.at * 1000 + 1500); }
     const v = shot === "take" ? view(at) : end(at); g.cam = null; g.setViews(v, v, 0);
-    word.visible = shot === "take" && at < 3.9; const k = ez(-0.9, 1.5, at), s = 0.63 + 0.012 * at; word.position.set(0, mix(0.075, 0.150, k), -2.6); word.scale.setScalar(s); (word.material as any).opacity = 1 - ez(3.0, 3.5, at);
+    word.visible = shot === "take" && at < 3.9; const k = ez(-0.9, 1.5, at), s = 0.63 + 0.012 * at; word.position.set(0, mix(0.144, 0.219, k), -2.6); word.scale.setScalar(s); (word.material as any).opacity = 1 - ez(3.0, 3.5, at);
     g.tick(dt, draw);
   },
   /** Runs quietly up to frame a, then returns finished frames one by one. */
