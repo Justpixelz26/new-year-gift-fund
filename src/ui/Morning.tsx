@@ -5,7 +5,6 @@ import { SITE } from "../../shared/config";
 import { VERSION, solscan } from "../lib";
 
 const COUNTRY: Record<string, string> = { CU: "Cuba", IR: "Iran", KP: "North Korea", SY: "Syria" };
-const PROGRAMS: [string, string][] = [["Pump.fun", "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"], ["PumpSwap", "pAMMBay6oceH9fJKBRHGP5D4bD4sWpmSwMn52FMfXEA"], ["Pump.fun fee sharing", "pfeeUxB6jkeY1Hxd7CsFCAjcbHA9rWtchMGdZ6VojVZ"]];
 
 export function Morning({ fund }: { fund: Fund | null }) {
   const holders = fund?.policy === "holders", min = `${coins(fund?.holderMinimum ?? "100000000000")} ${SITE.ticker}`, win = fund?.windowMinutes ?? 60, hour = win % 60 === 0 ? `${win / 60} hour${win === 60 ? "" : "s"}` : `${win} minutes`, reserve = sol(fund?.feeReserve ?? "20000000");
@@ -57,7 +56,6 @@ export function Morning({ fund }: { fund: Fund | null }) {
           <ul className="addr">
             {fund?.mint && <li><span>Coin</span><a href={solscan("token", fund.mint)} target="_blank" rel="noreferrer">{fund.mint}</a></li>}
             {fund?.treasury && <li><span>Gift fund wallet</span><a href={solscan("account", fund.treasury)} target="_blank" rel="noreferrer">{fund.treasury}</a></li>}
-            {PROGRAMS.map(([n, a]) => <li key={a}><span>{n}</span><a href={solscan("account", a)} target="_blank" rel="noreferrer">{a}</a></li>)}
             <li><span>drand {DRAND.name}</span><a href={`https://api.drand.sh/${DRAND.chain}/info`} target="_blank" rel="noreferrer">{DRAND.chain}</a></li>
           </ul>
           <footer>
