@@ -1,0 +1,24 @@
+name: Render promo shots
+on: { push: { branches: [render] } }
+permissions: { contents: write }
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy: { fail-fast: false, matrix: { shot: ["0 8","8 16","16 24","24 32","32 40","40 48","48 56","56 64","64 72","72 80","80 88","88 96","96 102","102 108","108 114","114 119"] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && mkdir out && (npx vite --port 5173 --strictPort &) && sleep 6 && node tools/promo/shoot.mjs out take ${{ matrix.shot }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "s-${{ strategy.job-index }}", path: out/*.jpg, if-no-files-found: error }
+  collect:
+    needs: draw
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: clips, merge-multiple: true }
+      - run: |
+          cd clips && ls | wc -l && git init -qb clips && git add . && git -c user.name=render -c user.email=noreply@github.com commit -qm "Shots"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" clips
